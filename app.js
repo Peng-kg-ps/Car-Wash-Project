@@ -51,7 +51,7 @@ const PIT_LANE_LOGO_SVG = `
     <ellipse cx="105" cy="82" rx="2.8" ry="3.2" fill="#f8fafc"/>
 </svg>`;
 
-// 2. 启动时立即检查并恢复持久化管理员会话（确保电脑关机重启后仍保持登录状态）
+// 2. 启动时立即恢复持久化管理员会话（确保电脑关机重启后仍保持登录状态）
 (function restorePersistentAdminSession() {
     const savedAdmin = localStorage.getItem('apex_persistent_admin');
     if (savedAdmin && !localStorage.getItem('apex_user')) {
@@ -81,9 +81,10 @@ function isZh() {
 function initSharedLayout(activePage) {
     injectFavicon();
 
-    // 如果开启了“前台电脑自动进入后台”且不是从后台主动点“返回门店主页”过来的，则自动进入预约后台
+    // 若开启“前台电脑自动进入后台”，且不是从后台主动点击返回主页，则自动跳转至预约日历后台
     const params = new URLSearchParams(window.location.search);
-    if (activePage === 'home' && localStorage.getItem('apex_frontdesk_auto') === 'true' && localStorage.getItem('apex_user') && !params.has('viewsite')) {
+    const fromAdmin = document.referrer && document.referrer.includes('admin.html');
+    if (activePage === 'home' && localStorage.getItem('apex_frontdesk_auto') === 'true' && localStorage.getItem('apex_user') && !params.has('viewsite') && !fromAdmin) {
         window.location.href = 'admin.html';
         return;
     }
@@ -154,8 +155,8 @@ function initSharedLayout(activePage) {
                 <p class="small text-white-50 mb-1" data-zh="📍 地址：Unit 195 - 4551 No. 3 Road, Richmond, B.C. V6X 2C3 | 📞 电话：(604) 303-8885 | 📠 传真：(604) 303-8887">
                     📍 Unit 195 - 4551 No. 3 Road, Richmond, B.C. V6X 2C3 | 📞 Tel: (604) 303-8885 | 📠 Fax: (604) 303-8887
                 </p>
-                <p class="small text-secondary mb-0" data-zh="King's Auto Spa Ltd 旗下官方直营分店 · © 2026 Pit Lane Car Detailing 版权所有">
-                    Official Sister Branch of King's Auto Spa Ltd · © 2026 Pit Lane Car Detailing. All Rights Reserved.
+                <p class="small text-secondary mb-0" data-zh="列治文专业纯手工精洗与汽车美容中心 · © 2026 PIT LANE Hand Car Wash & Detailing 版权所有">
+                    Professional Hand Car Wash & Auto Detailing Center · © 2026 PIT LANE Hand Car Wash & Detailing. All Rights Reserved.
                 </p>
             </div>
         </footer>`;
@@ -276,7 +277,6 @@ function toggleLanguage() {
 
 function applyCurrentLanguage() {
     const zhMode = isZh();
-    // 同步更新电脑端与手机端的语言切换按钮文字
     document.querySelectorAll('.lang-toggle-btn').forEach(btn => {
         btn.innerText = zhMode ? 'EN' : '中文';
     });
@@ -324,7 +324,7 @@ function handleAdminLogin(event) {
     const keepLoggedIn = document.getElementById('keepLoggedInCheck').checked;
     const frontDeskAuto = document.getElementById('frontDeskAutoOpenCheck').checked;
 
-    if ((email === 'boss@pitlane.ca' || email === 'manager@pitlane.ca' || email === 'boss@kingsautospa.ca') && pwd === '123456') {
+    if ((email === 'boss@pitlane.ca' || email === 'manager@pitlane.ca') && pwd === '123456') {
         const roleTitle = email.startsWith('manager') ? 'Manager (门店经理)' : 'Owner (老板)';
         const adminData = JSON.stringify({ name: roleTitle, email, role: "ADMIN" });
 
