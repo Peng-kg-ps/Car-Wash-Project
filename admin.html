@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Booking Calendar & Admin | PIT LANE Hand Car Wash & Detailing</title>
+  <title>Admin Portal - Bookings & Members | PIT LANE Hand Car Wash & Detailing</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
   <style>
@@ -37,30 +37,61 @@
       margin-bottom: 0;
       width: 100%;
     }
+    .wash-count-pill {
+      font-size: 1rem;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 6px;
+      display: inline-block;
+    }
+    .member-expired-row {
+      background-color: #fff1f2 !important;
+    }
+    .member-expiring-row {
+      background-color: #fffbeb !important;
+    }
   </style>
 </head>
 <body>
 
+<!-- 手机 / 平板端顶部快捷切换条 (确保小屏幕也能轻松切换预约和会员) -->
+<div class="d-md-none bg-dark text-white p-2 d-flex justify-content-between align-items-center border-bottom border-danger">
+  <div class="fw-bold text-danger">PIT LANE Admin</div>
+  <div class="d-flex gap-1">
+    <button class="btn btn-sm btn-danger fw-bold" id="mob-tab-bookings" onclick="switchAdminTab('bookings')">📅 预约</button>
+    <button class="btn btn-sm btn-outline-light fw-bold" id="mob-tab-members" onclick="switchAdminTab('members')">💳 会员</button>
+    <a href="index.html?viewsite=1" class="btn btn-sm btn-outline-info">🏠</a>
+    <button class="btn btn-sm btn-outline-danger" onclick="adminLogout()">退出</button>
+  </div>
+</div>
+
 <div class="container-fluid">
   <div class="row">
     <!-- 左侧管理导航栏 (保留深色底浅色字) -->
-    <nav class="col-md-3 col-lg-2 d-md-block sidebar p-3 collapse">
+    <nav class="col-md-3 col-lg-2 d-none d-md-block sidebar p-3">
       <div class="text-center py-3 border-bottom border-secondary mb-3">
         <div class="mb-2 d-flex justify-content-center" id="sidebarLogoBox"></div>
         <div class="brand-title-red fs-4">PIT LANE</div>
-        <small class="text-white-50">预约管理系统 / Admin Portal</small>
+        <small class="text-white-50">门店管理系统 / Admin Portal</small>
       </div>
       <div class="p-2 mb-3 rounded text-center small" style="background-color:#111827; border:1px solid #374151;" id="adminBadge">Loading...</div>
 
       <ul class="nav nav-pills flex-column">
         <li class="nav-item">
-          <a class="nav-link active" href="javascript:void(0)">
-            📅 预约日历 (Booking Calendar)
+          <a class="nav-link active d-flex justify-content-between align-items-center" id="nav-tab-bookings" href="javascript:void(0)" onclick="switchAdminTab('bookings')">
+            <span>📅 预约日历<br><small class="opacity-75">Booking Calendar</small></span>
+            <span class="badge bg-dark" id="sideBookingCount">0</span>
+          </a>
+        </li>
+        <li class="nav-item mt-1">
+          <a class="nav-link d-flex justify-content-between align-items-center" id="nav-tab-members" href="javascript:void(0)" onclick="switchAdminTab('members')">
+            <span>💳 会员与次卡管理<br><small class="opacity-75">Members & Passes</small></span>
+            <span class="badge bg-primary" id="sideMemberCount">0</span>
           </a>
         </li>
         <hr class="border-secondary my-3">
         <li class="nav-item">
-          <a class="nav-link text-info" href="index.html">🏠 返回门店主页 (Main Site)</a>
+          <a class="nav-link text-info" href="index.html?viewsite=1">🏠 返回门店主页 (Main Site)</a>
         </li>
         <li class="nav-item mt-2">
           <a class="nav-link text-danger border border-danger text-center" href="javascript:void(0)" onclick="adminLogout()">
@@ -73,89 +104,190 @@
     <!-- 右侧主内容区 (白底黑字) -->
     <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4 admin-main-light">
 
-      <!-- 顶部：每日 / 每周 / 每月 统计卡片 -->
-      <div class="row g-3 mb-4">
-        <div class="col-md-3 col-sm-6">
-          <div class="admin-light-panel p-3" style="border-left: 5px solid #dc2626;">
-            <h6 class="text-danger fw-bold mb-1">📅 今日预约 (Today's Bookings)</h6>
-            <h3 class="fw-bold text-dark mb-0" id="statTodayBookings">0 单 / Bookings</h3>
-            <small class="text-secondary" id="statTodayDone">0 已完成 / Completed</small>
+      <!-- ========================================================================= -->
+      <!-- 模块一：预约日历与预约明细 (BOOKINGS TAB) -->
+      <!-- ========================================================================= -->
+      <div id="section-bookings">
+        <!-- 顶部：每日 / 每周 / 每月 统计卡片 -->
+        <div class="row g-3 mb-4">
+          <div class="col-md-3 col-sm-6">
+            <div class="admin-light-panel p-3" style="border-left: 5px solid #dc2626;">
+              <h6 class="text-danger fw-bold mb-1">📅 今日预约 (Today's Bookings)</h6>
+              <h3 class="fw-bold text-dark mb-0" id="statTodayBookings">0 单 / Bookings</h3>
+              <small class="text-secondary" id="statTodayDone">0 已完成 / Completed</small>
+            </div>
+          </div>
+          <div class="col-md-3 col-sm-6">
+            <div class="admin-light-panel p-3" style="border-left: 5px solid #2563eb;">
+              <h6 class="text-primary fw-bold mb-1">📆 本周预约 (This Week)</h6>
+              <h3 class="fw-bold text-dark mb-0" id="statWeekBookings">0 单 / Bookings</h3>
+              <small class="text-secondary" id="statWeekDone">0 已完成 / Completed</small>
+            </div>
+          </div>
+          <div class="col-md-3 col-sm-6">
+            <div class="admin-light-panel p-3" style="border-left: 5px solid #d97706;">
+              <h6 class="fw-bold mb-1" style="color:#b45309;">🗓️ 本月预约 (This Month)</h6>
+              <h3 class="fw-bold text-dark mb-0" id="statMonthBookings">0 单 / Bookings</h3>
+              <small class="text-secondary" id="statMonthDone">0 已完成 / Completed</small>
+            </div>
+          </div>
+          <div class="col-md-3 col-sm-6">
+            <div class="admin-light-panel p-3" style="border-left: 5px solid #16a34a;">
+              <h6 class="text-success fw-bold mb-1">⏳ 待完成检查 (Pending Check)</h6>
+              <h3 class="fw-bold text-dark mb-0" id="statPendingAll">0 单 / Pending</h3>
+              <small class="text-secondary">可随时修改项目或标记完成</small>
+            </div>
           </div>
         </div>
-        <div class="col-md-3 col-sm-6">
-          <div class="admin-light-panel p-3" style="border-left: 5px solid #2563eb;">
-            <h6 class="text-primary fw-bold mb-1">📆 本周预约 (This Week)</h6>
-            <h3 class="fw-bold text-dark mb-0" id="statWeekBookings">0 单 / Bookings</h3>
-            <small class="text-secondary" id="statWeekDone">0 已完成 / Completed</small>
+
+        <!-- 预约日历 -->
+        <div class="admin-light-panel p-4 mb-4">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3 pb-3 border-bottom">
+            <div>
+              <h5 class="fw-bold text-dark mb-1">📅 预约日历 / Booking Calendar</h5>
+              <small class="text-secondary">查看每日、每周、每月客户预约情况，支持直接修改多项服务、检查完成状态或删除测试单</small>
+            </div>
+            <div class="btn-group flex-wrap" role="group">
+              <button type="button" class="btn btn-sm btn-outline-dark" id="filter-day" onclick="setCalendarRange('day')">
+                每日 / Daily
+              </button>
+              <button type="button" class="btn btn-sm btn-danger active fw-bold" id="filter-week" onclick="setCalendarRange('week')">
+                每周 / Weekly
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-dark" id="filter-month" onclick="setCalendarRange('month')">
+                每月 / Monthly
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-primary" id="filter-all" onclick="setCalendarRange('all')">
+                全部已预约 / All Booked
+              </button>
+            </div>
           </div>
+          <div class="calendar-grid" id="calendarGrid"></div>
         </div>
-        <div class="col-md-3 col-sm-6">
-          <div class="admin-light-panel p-3" style="border-left: 5px solid #d97706;">
-            <h6 class="fw-bold mb-1" style="color:#b45309;">🗓️ 本月预约 (This Month)</h6>
-            <h3 class="fw-bold text-dark mb-0" id="statMonthBookings">0 单 / Bookings</h3>
-            <small class="text-secondary" id="statMonthDone">0 已完成 / Completed</small>
+
+        <!-- 全部预约登记与检查列表 -->
+        <div class="admin-light-panel p-4">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <h5 class="fw-bold text-dark mb-0">📋 预约明细与完成检查表 / Booking Records & Completion Check</h5>
+            <div class="d-flex gap-2">
+              <select class="form-select form-select-sm border-secondary" id="statusFilterSelect" onchange="refreshAllAdminData()" style="width: 240px;">
+                <option value="ALL">全部状态 / All Statuses</option>
+                <option value="PENDING">⏳ 仅看未完成 / Pending Only</option>
+                <option value="COMPLETED">✓ 仅看已完成 / Completed Only</option>
+              </select>
+            </div>
           </div>
-        </div>
-        <div class="col-md-3 col-sm-6">
-          <div class="admin-light-panel p-3" style="border-left: 5px solid #16a34a;">
-            <h6 class="text-success fw-bold mb-1">⏳ 待完成检查 (Pending Check)</h6>
-            <h3 class="fw-bold text-dark mb-0" id="statPendingAll">0 单 / Pending</h3>
-            <small class="text-secondary">可随时修改项目或标记完成</small>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 border">
+              <thead class="table-light">
+              <tr>
+                <th class="text-dark">预约日期 & 时间<br><small class="text-secondary">Date & Time</small></th>
+                <th class="text-dark">客户信息<br><small class="text-secondary">Customer Info</small></th>
+                <th class="text-dark">车辆型号 & 车牌<br><small class="text-secondary">Vehicle & Plate</small></th>
+                <th class="text-dark">已选预约项目 & 备注<br><small class="text-secondary">Booked Services & Notes</small></th>
+                <th class="text-dark">完成状态检查<br><small class="text-secondary">Completion Status</small></th>
+                <th class="text-dark">管理操作 (修改 / 完成 / 删除)<br><small class="text-secondary">Actions</small></th>
+              </tr>
+              </thead>
+              <tbody id="adminBookingsTable"></tbody>
+            </table>
           </div>
         </div>
       </div>
 
-      <!-- 1. 预约日历 (支持每日/每周/每月视图切换) -->
-      <div class="admin-light-panel p-4 mb-4">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3 pb-3 border-bottom">
-          <div>
-            <h5 class="fw-bold text-dark mb-1">📅 预约日历 / Booking Calendar</h5>
-            <small class="text-secondary">查看每日、每周、每月客户预约情况，支持直接修改多项服务、检查完成状态或删除测试单</small>
+      <!-- ========================================================================= -->
+      <!-- 模块二：会员与洗车套票云管理 (MEMBERS & PASSES TAB) -->
+      <!-- ========================================================================= -->
+      <div id="section-members" style="display: none;">
+        <!-- 顶部会员统计卡片 -->
+        <div class="row g-3 mb-4">
+          <div class="col-md-3 col-sm-6">
+            <div class="admin-light-panel p-3" style="border-left: 5px solid #16a34a;">
+              <h6 class="text-success fw-bold mb-1">✅ 当前有效会员 (Active Passes)</h6>
+              <h3 class="fw-bold text-dark mb-0" id="statMemActive">0 位 / Active</h3>
+              <small class="text-secondary" id="statMemTotal">总登记 0 位 / Total</small>
+            </div>
           </div>
-          <div class="btn-group" role="group">
-            <button type="button" class="btn btn-sm btn-outline-dark" id="filter-day" onclick="setCalendarRange('day')">
-              每日视图 / Daily (Today)
-            </button>
-            <button type="button" class="btn btn-sm btn-danger active fw-bold" id="filter-week" onclick="setCalendarRange('week')">
-              每周视图 / Weekly (7 Days)
-            </button>
-            <button type="button" class="btn btn-sm btn-outline-dark" id="filter-month" onclick="setCalendarRange('month')">
-              每月视图 / Monthly (30 Days)
-            </button>
-            <button type="button" class="btn btn-sm btn-outline-primary" id="filter-all" onclick="setCalendarRange('all')">
-              全部已预约日期 / All Booked Dates
-            </button>
+          <div class="col-md-3 col-sm-6">
+            <div class="admin-light-panel p-3" style="border-left: 5px solid #2563eb;">
+              <h6 class="text-primary fw-bold mb-1">♾️ 无限次套票 (Unlimited Pass)</h6>
+              <h3 class="fw-bold text-dark mb-0" id="statMemUnlimited">0 位 / Members</h3>
+              <small class="text-secondary">1个月 / 3个月 / 1年有效套票</small>
+            </div>
+          </div>
+          <div class="col-md-3 col-sm-6">
+            <div class="admin-light-panel p-3" style="border-left: 5px solid #d97706;">
+              <h6 class="fw-bold mb-1" style="color:#b45309;">🎟️ 10+1 次卡会员 (10+1 Pass)</h6>
+              <h3 class="fw-bold text-dark mb-0" id="statMemPunch">0 位 / Members</h3>
+              <small class="text-secondary">支持快速扣减 / 补回次数</small>
+            </div>
+          </div>
+          <div class="col-md-3 col-sm-6">
+            <div class="admin-light-panel p-3" style="border-left: 5px solid #dc2626;">
+              <h6 class="text-danger fw-bold mb-1">⚠️ 到期 / 用完提醒 (Alert)</h6>
+              <h3 class="fw-bold text-dark mb-0" id="statMemAlert">0 位 / Attention</h3>
+              <small class="text-secondary">已过期、次数用完或 7 天内到期</small>
+            </div>
           </div>
         </div>
-        <div class="calendar-grid" id="calendarGrid"></div>
-      </div>
 
-      <!-- 2. 全部预约登记与检查列表 -->
-      <div class="admin-light-panel p-4">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-          <h5 class="fw-bold text-dark mb-0">📋 预约明细与完成检查表 / Booking Records & Completion Check</h5>
-          <div class="d-flex gap-2">
-            <select class="form-select form-select-sm border-secondary" id="statusFilterSelect" onchange="refreshAllAdminData()" style="width: 240px;">
-              <option value="ALL">全部状态 / All Statuses</option>
-              <option value="PENDING">⏳ 仅看未完成 / Pending Only</option>
-              <option value="COMPLETED">✓ 仅看已完成 / Completed Only</option>
-            </select>
+        <!-- 会员列表与搜索操作栏 -->
+        <div class="admin-light-panel p-4">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3 pb-3 border-bottom">
+            <div>
+              <h5 class="fw-bold text-dark mb-1">💳 会员档案与洗车次卡管理 / Members & Wash Passes</h5>
+              <small class="text-secondary">替代手写本子：输入车牌、姓名或电话秒查会员，支持一键扣次、打卡记录、续期与清理过期会员</small>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+              <button class="btn btn-outline-success fw-bold btn-sm" onclick="exportMembersCSV()">
+                ⬇️ 导出表格备份 / Export CSV
+              </button>
+              <button class="btn btn-danger fw-bold" onclick="openAddMemberModal()">
+                + 添加新会员 / Add New Member
+              </button>
+            </div>
           </div>
-        </div>
-        <div class="table-responsive">
-          <table class="table table-hover align-middle mb-0 border">
-            <thead class="table-light">
-            <tr>
-              <th class="text-dark">预约日期 & 时间<br><small class="text-secondary">Date & Time</small></th>
-              <th class="text-dark">客户信息<br><small class="text-secondary">Customer Info</small></th>
-              <th class="text-dark">车辆型号 & 车牌<br><small class="text-secondary">Vehicle & Plate</small></th>
-              <th class="text-dark">已选预约项目 & 备注<br><small class="text-secondary">Booked Services & Notes</small></th>
-              <th class="text-dark">完成状态检查<br><small class="text-secondary">Completion Status</small></th>
-              <th class="text-dark">管理操作 (修改 / 完成 / 删除)<br><small class="text-secondary">Actions</small></th>
-            </tr>
-            </thead>
-            <tbody id="adminBookingsTable"></tbody>
-          </table>
+
+          <!-- 搜索与筛选行 -->
+          <div class="row g-2 mb-3">
+            <div class="col-md-5">
+              <input type="text" class="form-control border-secondary" id="memberSearchInput" oninput="renderMembersModule()" placeholder="🔍 输入车牌号、姓名或手机号秒查... (Search plate, name, phone)">
+            </div>
+            <div class="col-md-4">
+              <select class="form-select border-secondary" id="memberTypeFilter" onchange="renderMembersModule()">
+                <option value="ALL">全部套票类型 / All Pass Types</option>
+                <option value="10+1 Pass">🎟️ 10+1 次卡 (10+1 Times Pass)</option>
+                <option value="1 Month Unlimited">♾️ 1个月无限次 (1 Month Pass)</option>
+                <option value="3 Months Unlimited">♾️ 3个月无限次 (3 Months Pass)</option>
+                <option value="1 Year Unlimited">♾️ 1全年无限次 (1 Year Pass)</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <select class="form-select border-secondary" id="memberStatusFilter" onchange="renderMembersModule()">
+                <option value="ALL">全部状态 / All Status</option>
+                <option value="ACTIVE">✅ 有效 / Active</option>
+                <option value="EXPIRING">⚠️ 7天内到期 / Expiring Soon</option>
+                <option value="EXPIRED">❌ 已过期或用完 / Expired or Used Up</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- 会员明细表 -->
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 border">
+              <thead class="table-light">
+              <tr>
+                <th class="text-dark">会员信息<br><small class="text-secondary">Member Info</small></th>
+                <th class="text-dark">车型级别 & 登记车牌<br><small class="text-secondary">Category & Plate(s)</small></th>
+                <th class="text-dark">套票类型<br><small class="text-secondary">Pass Type</small></th>
+                <th class="text-dark">剩余次数 / 洗车核销<br><small class="text-secondary">Washes Left / Check-in</small></th>
+                <th class="text-dark">有效期 & 状态<br><small class="text-secondary">Validity & Status</small></th>
+                <th class="text-dark">洗车记录 & 管理<br><small class="text-secondary">History & Actions</small></th>
+              </tr>
+              </thead>
+              <tbody id="adminMembersTable"></tbody>
+            </table>
+          </div>
         </div>
       </div>
 
@@ -163,7 +295,9 @@
   </div>
 </div>
 
-<!-- 修改预约内容弹窗 (支持勾选/取消多个项目) -->
+<!-- ========================================================================= -->
+<!-- 弹窗 1：修改客户预约内容弹窗 -->
+<!-- ========================================================================= -->
 <div class="modal fade notranslate" id="editBookingModal" tabindex="-1">
   <div class="modal-dialog modal-lg modal-dialog-centered">
     <div class="modal-content bg-white text-dark border shadow-lg">
@@ -196,7 +330,6 @@
               <input type="text" class="form-control" id="editCarPlate" required>
             </div>
 
-            <!-- 多选预约项目修改区 -->
             <div class="col-12">
               <label class="form-label small fw-bold text-danger">✅ 勾选或更换预约项目 (可多选) / Check Booked Services (Multi-Select) *</label>
               <div class="admin-check-box" id="editServiceCheckboxes">
@@ -272,6 +405,119 @@
   </div>
 </div>
 
+<!-- ========================================================================= -->
+<!-- 弹窗 2：添加 / 编辑会员信息弹窗 (ADD / EDIT MEMBER MODAL) -->
+<!-- ========================================================================= -->
+<div class="modal fade notranslate" id="memberModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content bg-white text-dark border shadow-lg">
+      <div class="modal-header bg-light border-bottom">
+        <h5 class="modal-title fw-bold text-dark" id="memberModalTitle">➕ 添加新会员 / Add New Member</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form onsubmit="handleSaveMember(event)">
+        <div class="modal-body p-4">
+          <input type="hidden" id="memId">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label small fw-bold text-dark">会员姓名 / Member Name *</label>
+              <input type="text" class="form-control" id="memName" placeholder="e.g. Michael Chen / 陈先生" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-bold text-dark">联系电话 / Phone Number *</label>
+              <input type="tel" class="form-control" id="memPhone" placeholder="e.g. 604-555-8888" required>
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label small fw-bold text-dark">车型级别 / Vehicle Tier (A–G) *</label>
+              <select class="form-select" id="memTier" required>
+                <option value="A - Compact Car">A - Compact Car ($48)</option>
+                <option value="B - Regular Sedan">B - Regular Sedan ($55)</option>
+                <option value="C - Large Sedan / Small SUV" selected>C - Large Sedan / Small SUV ($63)</option>
+                <option value="D - Mid SUV / Mini Van">D - Mid SUV / Mini Van ($76)</option>
+                <option value="E - Large SUV / Small Pick Up">E - Large SUV / Small Pick Up ($88)</option>
+                <option value="F - Full-size SUV / Pick Up">F - Full-size SUV / Pick Up ($108)</option>
+                <option value="G - Oversize">G - Oversize ($128)</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-bold text-dark">车辆型号 / Vehicle Model *</label>
+              <input type="text" class="form-control" id="memCarModel" placeholder="e.g. Tesla Model Y / BMW X5" required>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-bold text-dark">登记车牌号 / License Plate(s) *</label>
+              <input type="text" class="form-control" id="memCarPlate" placeholder="e.g. BC-PL888 (次卡可填多个)" required>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label small fw-bold text-danger">购买套票类型 / Car Wash Pass Type *</label>
+              <select class="form-select border-danger" id="memPassType" onchange="onPassTypeOrDateChange(true)" required>
+                <option value="10+1 Pass">🎟️ 10+1 次卡 (11次 · 1年有效 · 同级别多车通用)</option>
+                <option value="1 Month Unlimited">♾️ 1个月无限次套票 (1 Month Unlimited · 限1车)</option>
+                <option value="3 Months Unlimited">♾️ 3个月无限次套票 (3 Months Unlimited · 限1车)</option>
+                <option value="1 Year Unlimited">♾️ 1全年无限次套票 (1 Year Unlimited · 限1车)</option>
+              </select>
+            </div>
+
+            <!-- 次卡剩余次数框（选择 10+1 次卡时显示） -->
+            <div class="col-md-6" id="memRemainingBox">
+              <label class="form-label small fw-bold text-primary">剩余洗车次数 / Remaining Washes (新卡默认 11 次) *</label>
+              <input type="number" class="form-control border-primary" id="memRemaining" min="0" max="99" value="11">
+              <small class="text-secondary">录入纸质本子老会员时，可直接填写当前真实剩余次数</small>
+            </div>
+
+            <!-- 无限次套票说明框 -->
+            <div class="col-md-6" id="memUnlimitedHintBox" style="display: none;">
+              <label class="form-label small fw-bold text-success">洗车权限 / Wash Allowance</label>
+              <div class="form-control bg-light text-success fw-bold">♾️ 有效期内无限次常规手洗 / Unlimited Regular Wash</div>
+              <small class="text-secondary">仅限登记的一台车使用；商业用车另加 10%</small>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label small fw-bold text-dark">购买 / 生效日期 / Purchase Date *</label>
+              <input type="date" class="form-control" id="memPurchaseDate" onchange="onPassTypeOrDateChange(false)" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-bold text-dark">到期日期 / Expiry Date * <span class="text-muted fw-normal">(自动计算，可手动顺延)</span></label>
+              <input type="date" class="form-control" id="memExpiryDate" required>
+            </div>
+
+            <div class="col-12">
+              <label class="form-label small fw-bold text-dark">备注 (如：商业车+10%、事故维修顺延记录、本子旧卡号) / Notes</label>
+              <input type="text" class="form-control" id="memNotes" placeholder="e.g. Uber +10% paid, or extended 10 days due to body shop repair...">
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer bg-light border-top">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消 / Cancel</button>
+          <button type="submit" class="btn btn-danger fw-bold">💾 保存会员信息 / Save Member</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- 弹窗 3：查看会员洗车核销历史记录 (WASH LOG MODAL) -->
+<!-- ========================================================================= -->
+<div class="modal fade notranslate" id="memberHistoryModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content bg-white text-dark border shadow-lg">
+      <div class="modal-header bg-light border-bottom">
+        <h5 class="modal-title fw-bold text-dark">📋 洗车核销记录 / Wash Check-in Log</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-3">
+        <div class="mb-3 p-2 rounded bg-light border" id="historyMemberSummary"></div>
+        <ul class="list-group list-group-flush" id="historyLogList"></ul>
+      </div>
+      <div class="modal-footer bg-light">
+        <button type="button" class="btn btn-dark btn-sm fw-bold" data-bs-dismiss="modal">关闭 / Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script src="app.js"></script>
 <script>
@@ -288,7 +534,7 @@
     currentUser = JSON.parse(localStorage.getItem('apex_user'));
     if (!currentUser || currentUser.role !== 'ADMIN') {
       alert('⚠️ 权限不足：仅限门店经理或老板登录访问！\nAccess Denied: Manager or Owner login required!');
-      window.location.href = 'index.html';
+      window.location.href = 'index.html?viewsite=1';
       return;
     }
 
@@ -298,13 +544,41 @@
         `;
 
     refreshAllAdminData();
+    renderMembersModule();
   });
 
   function adminLogout() {
     localStorage.removeItem('apex_user');
-    window.location.href = 'index.html';
+    localStorage.removeItem('apex_persistent_admin');
+    localStorage.removeItem('apex_frontdesk_auto');
+    window.location.href = 'index.html?viewsite=1';
   }
 
+  // 切换左侧主功能标签（预约日历 vs 会员管理）
+  function switchAdminTab(tabName) {
+    const isBookings = (tabName === 'bookings');
+    document.getElementById('section-bookings').style.display = isBookings ? 'block' : 'none';
+    document.getElementById('section-members').style.display = isBookings ? 'none' : 'block';
+
+    // 桌面端侧边栏高亮
+    document.getElementById('nav-tab-bookings').classList.toggle('active', isBookings);
+    document.getElementById('nav-tab-members').classList.toggle('active', !isBookings);
+
+    // 手机端顶部高亮
+    const mobB = document.getElementById('mob-tab-bookings');
+    const mobM = document.getElementById('mob-tab-members');
+    if (mobB && mobM) {
+      mobB.className = isBookings ? 'btn btn-sm btn-danger fw-bold' : 'btn btn-sm btn-outline-light fw-bold';
+      mobM.className = !isBookings ? 'btn btn-sm btn-danger fw-bold' : 'btn btn-sm btn-outline-light fw-bold';
+    }
+
+    if (isBookings) refreshAllAdminData();
+    else renderMembersModule();
+  }
+
+  // =========================================================================
+  // 模块一：预约日历与预约管理逻辑
+  // =========================================================================
   function setCalendarRange(range) {
     currentRange = range;
     ['day', 'week', 'month', 'all'].forEach(r => {
@@ -318,7 +592,6 @@
     refreshAllAdminData();
   }
 
-  // 格式化展示多项预约服务
   function formatServicesBadges(b) {
     const list = Array.isArray(b.pkgs) && b.pkgs.length > 0
             ? b.pkgs
@@ -343,6 +616,7 @@
     const monthList = bookings.filter(b => b.date && b.date.startsWith(currentMonthPrefix));
     const pendingAllCount = bookings.filter(b => b.status !== 'COMPLETED').length;
 
+    document.getElementById('sideBookingCount').innerText = pendingAllCount;
     document.getElementById('statTodayBookings').innerText = `${todayList.length} 单 / Bookings`;
     document.getElementById('statTodayDone').innerText = `${todayList.filter(b => b.status === 'COMPLETED').length} 已完成 / Completed`;
 
@@ -354,7 +628,6 @@
 
     document.getElementById('statPendingAll').innerText = `${pendingAllCount} 单 / Pending`;
 
-    // 1. 渲染底部完整检查与编辑表格
     const statusFilter = document.getElementById('statusFilterSelect').value;
     const filteredTableBookings = bookings.filter(b => {
       if (statusFilter === 'PENDING') return b.status !== 'COMPLETED';
@@ -394,22 +667,15 @@
                     </td>
                     <td>
                         <div class="d-flex flex-wrap gap-1">
-                            <button class="btn btn-outline-primary btn-sm fw-bold" onclick="openEditBookingModal(${b.id})">
-                                ✏️ 修改 / Edit
-                            </button>
-                            <button class="btn ${isDone ? 'btn-outline-secondary' : 'btn-success'} btn-sm fw-bold" onclick="toggleBookingStatus(${b.id})">
-                                ${isDone ? '↺ 还原 / Undo' : '✓ 完成 / Done'}
-                            </button>
-                            <button class="btn btn-outline-danger btn-sm fw-bold" onclick="deleteBooking(${b.id})">
-                                🗑️ 删除 / Delete
-                            </button>
+                            <button class="btn btn-outline-primary btn-sm fw-bold" onclick="openEditBookingModal(${b.id})">✏️ 修改 / Edit</button>
+                            <button class="btn ${isDone ? 'btn-outline-secondary' : 'btn-success'} btn-sm fw-bold" onclick="toggleBookingStatus(${b.id})">${isDone ? '↺ 还原 / Undo' : '✓ 完成 / Done'}</button>
+                            <button class="btn btn-outline-danger btn-sm fw-bold" onclick="deleteBooking(${b.id})">🗑️ 删除 / Delete</button>
                         </div>
                     </td>
                 </tr>`;
       }).join('');
     }
 
-    // 2. 渲染预约日历
     const dateSet = new Set();
     if (currentRange === 'day') {
       dateSet.add(todayStr);
@@ -462,15 +728,9 @@
                                 <div class="mt-1">${formatServicesBadges(b)}</div>
                                 ${b.notes ? `<div class="text-danger"><strong>📝 备注 / Notes:</strong> ${b.notes}</div>` : ''}
                                 <div class="d-flex gap-1 mt-2">
-                                    <button class="btn btn-outline-primary btn-sm flex-fill py-0 fw-bold" onclick="openEditBookingModal(${b.id})">
-                                        ✏️ 修改
-                                    </button>
-                                    <button class="btn ${isDone ? 'btn-outline-secondary' : 'btn-success'} btn-sm flex-fill py-0 fw-bold" onclick="toggleBookingStatus(${b.id})">
-                                        ${isDone ? '↺ 还原' : '✓ 完成'}
-                                    </button>
-                                    <button class="btn btn-outline-danger btn-sm py-0 fw-bold" onclick="deleteBooking(${b.id})" title="Delete">
-                                        🗑️
-                                    </button>
+                                    <button class="btn btn-outline-primary btn-sm flex-fill py-0 fw-bold" onclick="openEditBookingModal(${b.id})">✏️ 修改</button>
+                                    <button class="btn ${isDone ? 'btn-outline-secondary' : 'btn-success'} btn-sm flex-fill py-0 fw-bold" onclick="toggleBookingStatus(${b.id})">${isDone ? '↺ 还原' : '✓ 完成'}</button>
+                                    <button class="btn btn-outline-danger btn-sm py-0 fw-bold" onclick="deleteBooking(${b.id})" title="Delete">🗑️</button>
                                 </div>
                             </div>`;
               }).join('')
@@ -514,7 +774,6 @@
     document.getElementById('editBookingStatus').value = target.status || 'PENDING';
     document.getElementById('editBookingNotes').value = target.notes || '';
 
-    // 还原已勾选的多项服务
     const selectedList = Array.isArray(target.pkgs) && target.pkgs.length > 0
             ? target.pkgs
             : (target.pkg ? target.pkg.split(' + ') : []);
@@ -559,6 +818,398 @@
       refreshAllAdminData();
       alert('✅ 预约信息修改已保存！\nBooking details updated successfully!');
     }
+  }
+
+  // =========================================================================
+  // 模块二：会员与洗车套票云管理逻辑 (MEMBERS & PASSES)
+  // =========================================================================
+  function getMembers() {
+    return JSON.parse(localStorage.getItem('apex_members') || "[]");
+  }
+
+  function saveMembers(list) {
+    localStorage.setItem('apex_members', JSON.stringify(list));
+  }
+
+  // 计算会员状态：ACTIVE / EXPIRING / EXPIRED / USED_UP
+  function evaluateMemberStatus(m) {
+    const todayStr = new Date().toISOString().split('T')[0];
+    const isPunch = (m.passType === '10+1 Pass');
+
+    if (isPunch && Number(m.remainingWashes) <= 0) {
+      return { code: 'EXPIRED', label: '🚫 次数已用完 / Used Up', badge: 'bg-secondary', rowClass: 'member-expired-row', daysLeft: 0 };
+    }
+    if (m.expiryDate && m.expiryDate < todayStr) {
+      return { code: 'EXPIRED', label: '❌ 已过期 / Expired', badge: 'bg-danger', rowClass: 'member-expired-row', daysLeft: -1 };
+    }
+
+    const diffMs = new Date(m.expiryDate + 'T23:59:59') - new Date();
+    const daysLeft = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+    if (daysLeft <= 7) {
+      return { code: 'EXPIRING', label: `⚠️ 剩 ${daysLeft} 天到期 / ${daysLeft}d Left`, badge: 'bg-warning text-dark', rowClass: 'member-expiring-row', daysLeft };
+    }
+    return { code: 'ACTIVE', label: `✅ 有效 (剩 ${daysLeft} 天) / Active`, badge: 'bg-success', rowClass: '', daysLeft };
+  }
+
+  function renderMembersModule() {
+    const members = getMembers();
+    const searchKw = (document.getElementById('memberSearchInput').value || '').trim().toLowerCase();
+    const typeFilter = document.getElementById('memberTypeFilter').value;
+    const statusFilter = document.getElementById('memberStatusFilter').value;
+
+    // 统计数据
+    let activeCount = 0, unlimitedCount = 0, punchCount = 0, alertCount = 0;
+    members.forEach(m => {
+      const st = evaluateMemberStatus(m);
+      if (st.code === 'ACTIVE' || st.code === 'EXPIRING') {
+        activeCount++;
+        if (m.passType === '10+1 Pass') punchCount++;
+        else unlimitedCount++;
+      }
+      if (st.code === 'EXPIRED' || st.code === 'EXPIRING') {
+        alertCount++;
+      }
+    });
+
+    document.getElementById('sideMemberCount').innerText = members.length;
+    document.getElementById('statMemActive').innerText = `${activeCount} 位 / Active`;
+    document.getElementById('statMemTotal').innerText = `总登记 ${members.length} 位 / Total`;
+    document.getElementById('statMemUnlimited').innerText = `${unlimitedCount} 位 / Members`;
+    document.getElementById('statMemPunch').innerText = `${punchCount} 位 / Members`;
+    document.getElementById('statMemAlert').innerText = `${alertCount} 位 / Attention`;
+
+    // 过滤与排序（最新添加或即将到期的排在前面）
+    const filtered = members.filter(m => {
+      const st = evaluateMemberStatus(m);
+      if (typeFilter !== 'ALL' && m.passType !== typeFilter) return false;
+      if (statusFilter === 'ACTIVE' && st.code !== 'ACTIVE') return false;
+      if (statusFilter === 'EXPIRING' && st.code !== 'EXPIRING') return false;
+      if (statusFilter === 'EXPIRED' && st.code !== 'EXPIRED') return false;
+      if (searchKw) {
+        const hay = `${m.name} ${m.phone} ${m.carPlate} ${m.carModel} ${m.notes || ''}`.toLowerCase();
+        if (!hay.includes(searchKw)) return false;
+      }
+      return true;
+    }).sort((a, b) => b.id - a.id);
+
+    const tbody = document.getElementById('adminMembersTable');
+    if (filtered.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="6" class="text-center py-5 text-secondary">暂无符合条件的会员记录，请点击右上角【+ 添加新会员】录入。<br><small>No member records found. Click "+ Add New Member" to add one.</small></td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(m => {
+      const st = evaluateMemberStatus(m);
+      const isPunch = (m.passType === '10+1 Pass');
+      const usedTimes = m.usedCount || 0;
+      const passLabelMap = {
+        '10+1 Pass': '🎟️ 10+1 次卡 (10+1 Pass)',
+        '1 Month Unlimited': '♾️ 1个月无限次 (1 Mo)',
+        '3 Months Unlimited': '♾️ 3个月无限次 (3 Mos)',
+        '1 Year Unlimited': '♾️ 1全年无限次 (1 Yr)'
+      };
+
+      const washControlHtml = isPunch
+              ? `
+                    <div class="mb-2">
+                        <span class="wash-count-pill ${m.remainingWashes > 2 ? 'bg-primary text-white' : (m.remainingWashes > 0 ? 'bg-warning text-dark' : 'bg-secondary text-white')}">
+                            剩余 ${m.remainingWashes} / ${m.totalWashes || 11} 次
+                        </span>
+                        <small class="text-secondary d-block mt-1">已核销 ${usedTimes} 次 / Used ${usedTimes}</small>
+                    </div>
+                    <div class="d-flex gap-1">
+                        <button class="btn btn-danger btn-sm fw-bold" onclick="adjustMemberWashes(${m.id}, -1)" ${m.remainingWashes <= 0 || st.code === 'EXPIRED' ? 'disabled' : ''}>
+                            -1 洗车核销
+                        </button>
+                        <button class="btn btn-outline-success btn-sm fw-bold" onclick="adjustMemberWashes(${m.id}, 1)" title="补回或增加次数 / Add 1 wash">
+                            +1 次
+                        </button>
+                    </div>
+                `
+              : `
+                    <div class="mb-2">
+                        <span class="wash-count-pill bg-dark text-warning">♾️ 无限次 / Unlimited</span>
+                        <small class="text-secondary d-block mt-1">累计到店洗车 ${usedTimes} 次 / Visits: ${usedTimes}</small>
+                    </div>
+                    <button class="btn btn-success btn-sm fw-bold" onclick="recordUnlimitedWash(${m.id})" ${st.code === 'EXPIRED' ? 'disabled' : ''}>
+                        ✓ 今日洗车打卡 (+1)
+                    </button>
+                `;
+
+      return `
+                <tr class="${st.rowClass}">
+                    <td class="text-dark">
+                        <strong class="fs-6">${m.name}</strong><br>
+                        <small>📞 ${m.phone}</small>
+                        ${m.notes ? `<div class="small text-danger mt-1">📝 ${m.notes}</div>` : ''}
+                    </td>
+                    <td>
+                        <span class="badge bg-dark mb-1">${m.tier}</span><br>
+                        <span class="small fw-bold text-dark">🚗 ${m.carModel}</span><br>
+                        <code class="text-danger fw-bold fs-6">${m.carPlate}</code>
+                    </td>
+                    <td>
+                        <span class="badge ${isPunch ? 'bg-danger' : 'bg-primary'} text-wrap text-start">
+                            ${passLabelMap[m.passType] || m.passType}
+                        </span>
+                    </td>
+                    <td>${washControlHtml}</td>
+                    <td>
+                        <div class="small text-secondary">生效 / Start: <strong>${m.purchaseDate}</strong></div>
+                        <div class="small text-dark mb-1">到期 / Expire: <strong class="text-danger">${m.expiryDate}</strong></div>
+                        <span class="badge ${st.badge}">${st.label}</span>
+                        ${m.lastWash ? `<div class="small text-muted mt-1">最近洗车: ${m.lastWash}</div>` : ''}
+                    </td>
+                    <td>
+                        <div class="d-flex flex-wrap gap-1">
+                            <button class="btn btn-outline-dark btn-sm fw-bold" onclick="openMemberHistoryModal(${m.id})">📋 记录</button>
+                            <button class="btn btn-outline-primary btn-sm fw-bold" onclick="openEditMemberModal(${m.id})">✏️ 修改 / 续期</button>
+                            <button class="btn btn-outline-danger btn-sm fw-bold" onclick="deleteMember(${m.id})">🗑️ 删除</button>
+                        </div>
+                    </td>
+                </tr>
+            `;
+    }).join('');
+  }
+
+  // 计算到期日期工具函数
+  function calcExpiryDate(startDateStr, passType) {
+    if (!startDateStr) return '';
+    const parts = startDateStr.split('-').map(Number);
+    const d = new Date(parts[0], parts[1] - 1, parts[2]);
+    if (passType === '1 Month Unlimited') d.setMonth(d.getMonth() + 1);
+    else if (passType === '3 Months Unlimited') d.setMonth(d.getMonth() + 3);
+    else d.setFullYear(d.getFullYear() + 1); // 10+1 Pass 和 1 Year Unlimited 均为 1 年有效
+
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+  }
+
+  function onPassTypeOrDateChange(resetCountIfPunch) {
+    const passType = document.getElementById('memPassType').value;
+    const purchaseDate = document.getElementById('memPurchaseDate').value;
+    const isPunch = (passType === '10+1 Pass');
+
+    document.getElementById('memRemainingBox').style.display = isPunch ? 'block' : 'none';
+    document.getElementById('memUnlimitedHintBox').style.display = isPunch ? 'none' : 'block';
+
+    if (purchaseDate) {
+      document.getElementById('memExpiryDate').value = calcExpiryDate(purchaseDate, passType);
+    }
+    if (resetCountIfPunch && isPunch && !document.getElementById('memId').value) {
+      document.getElementById('memRemaining').value = 11;
+    }
+  }
+
+  function openAddMemberModal() {
+    const todayStr = new Date().toISOString().split('T')[0];
+    document.getElementById('memberModalTitle').innerText = '➕ 添加新会员 / Add New Member';
+    document.getElementById('memId').value = '';
+    document.getElementById('memName').value = '';
+    document.getElementById('memPhone').value = '';
+    document.getElementById('memTier').value = 'C - Large Sedan / Small SUV';
+    document.getElementById('memCarModel').value = '';
+    document.getElementById('memCarPlate').value = '';
+    document.getElementById('memPassType').value = '10+1 Pass';
+    document.getElementById('memPurchaseDate').value = todayStr;
+    document.getElementById('memRemaining').value = 11;
+    document.getElementById('memNotes').value = '';
+    onPassTypeOrDateChange(true);
+
+    new bootstrap.Modal(document.getElementById('memberModal')).show();
+  }
+
+  function openEditMemberModal(memberId) {
+    const m = getMembers().find(item => item.id === memberId);
+    if (!m) return;
+
+    document.getElementById('memberModalTitle').innerText = '✏️ 修改会员信息 / Edit or Renew Member';
+    document.getElementById('memId').value = m.id;
+    document.getElementById('memName').value = m.name || '';
+    document.getElementById('memPhone').value = m.phone || '';
+    document.getElementById('memTier').value = m.tier || 'C - Large Sedan / Small SUV';
+    document.getElementById('memCarModel').value = m.carModel || '';
+    document.getElementById('memCarPlate').value = m.carPlate || '';
+    document.getElementById('memPassType').value = m.passType || '10+1 Pass';
+    document.getElementById('memPurchaseDate').value = m.purchaseDate || '';
+    document.getElementById('memExpiryDate').value = m.expiryDate || '';
+    document.getElementById('memRemaining').value = (m.remainingWashes !== undefined) ? m.remainingWashes : 11;
+    document.getElementById('memNotes').value = m.notes || '';
+
+    const isPunch = (m.passType === '10+1 Pass');
+    document.getElementById('memRemainingBox').style.display = isPunch ? 'block' : 'none';
+    document.getElementById('memUnlimitedHintBox').style.display = isPunch ? 'none' : 'block';
+
+    new bootstrap.Modal(document.getElementById('memberModal')).show();
+  }
+
+  function handleSaveMember(event) {
+    event.preventDefault();
+    const idVal = document.getElementById('memId').value;
+    const passType = document.getElementById('memPassType').value;
+    const isPunch = (passType === '10+1 Pass');
+    const remaining = isPunch ? Math.max(0, parseInt(document.getElementById('memRemaining').value || '0', 10)) : null;
+
+    let members = getMembers();
+    const nowStr = new Date().toLocaleString();
+
+    if (idVal) {
+      const idx = members.findIndex(m => m.id === Number(idVal));
+      if (idx !== -1) {
+        const old = members[idx];
+        const newTotal = isPunch ? Math.max(old.totalWashes || 11, remaining) : null;
+        members[idx] = {
+          ...old,
+          name: document.getElementById('memName').value.trim(),
+          phone: document.getElementById('memPhone').value.trim(),
+          tier: document.getElementById('memTier').value,
+          carModel: document.getElementById('memCarModel').value.trim(),
+          carPlate: document.getElementById('memCarPlate').value.trim().toUpperCase(),
+          passType,
+          purchaseDate: document.getElementById('memPurchaseDate').value,
+          expiryDate: document.getElementById('memExpiryDate').value,
+          totalWashes: newTotal,
+          remainingWashes: remaining,
+          notes: document.getElementById('memNotes').value.trim(),
+          history: [
+            { time: nowStr, action: `✏️ 管理员修改档案 (${passType}${isPunch ? `, 剩余 ${remaining} 次` : ''}, 到期 ${document.getElementById('memExpiryDate').value})` },
+            ...(old.history || [])
+          ]
+        };
+      }
+    } else {
+      members.push({
+        id: Date.now(),
+        name: document.getElementById('memName').value.trim(),
+        phone: document.getElementById('memPhone').value.trim(),
+        tier: document.getElementById('memTier').value,
+        carModel: document.getElementById('memCarModel').value.trim(),
+        carPlate: document.getElementById('memCarPlate').value.trim().toUpperCase(),
+        passType,
+        purchaseDate: document.getElementById('memPurchaseDate').value,
+        expiryDate: document.getElementById('memExpiryDate').value,
+        totalWashes: isPunch ? Math.max(11, remaining) : null,
+        remainingWashes: remaining,
+        usedCount: 0,
+        lastWash: '',
+        notes: document.getElementById('memNotes').value.trim(),
+        history: [{ time: nowStr, action: `🎉 新建会员档案 (${passType}${isPunch ? `, 初始 ${remaining} 次` : ''})` }]
+      });
+    }
+
+    saveMembers(members);
+    bootstrap.Modal.getInstance(document.getElementById('memberModal')).hide();
+    renderMembersModule();
+    alert(idVal ? '✅ 会员信息修改已保存！\nMember updated!' : '✅ 新会员已成功添加至云端档案！\nNew member added!');
+  }
+
+  // 10+1 次卡：增减洗车次数 (-1 核销 / +1 补回)
+  function adjustMemberWashes(memberId, delta) {
+    let members = getMembers();
+    const m = members.find(item => item.id === memberId);
+    if (!m) return;
+
+    const nextVal = Math.max(0, Number(m.remainingWashes) + delta);
+    const msg = delta < 0
+            ? `确认为会员【${m.name} (${m.carPlate})】核销 1 次洗车吗？\n核销后剩余次数：${m.remainingWashes} 次 ➔ ${nextVal} 次\n\nConfirm deducting 1 wash for ${m.name}?`
+            : `确认为会员【${m.name} (${m.carPlate})】增加 / 补回 1 次洗车吗？\n变更后剩余次数：${m.remainingWashes} 次 ➔ ${nextVal} 次\n\nConfirm adding 1 wash back for ${m.name}?`;
+
+    if (!confirm(msg)) return;
+
+    const nowStr = new Date().toLocaleString();
+    m.remainingWashes = nextVal;
+    if (nextVal > (m.totalWashes || 11)) m.totalWashes = nextVal;
+    m.usedCount = Math.max(0, (m.usedCount || 0) - delta);
+    if (delta < 0) m.lastWash = nowStr;
+
+    m.history = m.history || [];
+    m.history.unshift({
+      time: nowStr,
+      action: delta < 0 ? `🧽 到店洗车核销 (-1 次) · 剩余 ${nextVal} 次` : `➕ 管理员补回/增加 (+1 次) · 剩余 ${nextVal} 次`
+    });
+
+    saveMembers(members);
+    renderMembersModule();
+  }
+
+  // 无限次套票：记录今日洗车打卡
+  function recordUnlimitedWash(memberId) {
+    let members = getMembers();
+    const m = members.find(item => item.id === memberId);
+    if (!m) return;
+
+    if (!confirm(`确认为无限次会员【${m.name} (${m.carPlate})】记录今日洗车打卡吗？\nRecord today's wash check-in for ${m.name}?`)) return;
+
+    const nowStr = new Date().toLocaleString();
+    m.usedCount = (m.usedCount || 0) + 1;
+    m.lastWash = nowStr;
+    m.history = m.history || [];
+    m.history.unshift({
+      time: nowStr,
+      action: `🧽 无限次套票洗车打卡 (第 ${m.usedCount} 次)`
+    });
+
+    saveMembers(members);
+    renderMembersModule();
+  }
+
+  // 删除会员（过期或退卡清理）
+  function deleteMember(memberId) {
+    const m = getMembers().find(item => item.id === memberId);
+    if (!m) return;
+    if (!confirm(`⚠️ 确定要删除会员【${m.name} - ${m.carPlate}】的全部档案吗？此操作无法撤销。\nAre you sure you want to delete member ${m.name}?`)) return;
+
+    const updated = getMembers().filter(item => item.id !== memberId);
+    saveMembers(updated);
+    renderMembersModule();
+  }
+
+  // 查看会员洗车核销历史记录
+  function openMemberHistoryModal(memberId) {
+    const m = getMembers().find(item => item.id === memberId);
+    if (!m) return;
+
+    document.getElementById('historyMemberSummary').innerHTML = `
+            <div class="fw-bold text-dark">👤 ${m.name} (${m.phone})</div>
+            <div class="small text-secondary">🚗 ${m.carModel} · <code class="text-danger fw-bold">${m.carPlate}</code> · ${m.passType}</div>
+            <div class="small text-secondary">📅 有效期: ${m.purchaseDate} 至 ${m.expiryDate}</div>
+        `;
+
+    const logs = m.history || [];
+    document.getElementById('historyLogList').innerHTML = logs.length === 0
+            ? `<li class="list-group-item text-center text-secondary py-4">暂无洗车记录 / No wash history yet</li>`
+            : logs.map(log => `
+                <li class="list-group-item d-flex justify-content-between align-items-start px-1">
+                    <span class="small text-dark">${log.action}</span>
+                    <small class="text-muted text-nowrap ms-2">${log.time}</small>
+                </li>
+            `).join('');
+
+    new bootstrap.Modal(document.getElementById('memberHistoryModal')).show();
+  }
+
+  // 一键导出 CSV 表格备份（支持 Excel 直接打开不乱码）
+  function exportMembersCSV() {
+    const members = getMembers();
+    if (members.length === 0) {
+      alert('目前没有会员数据可导出！ / No member data to export.');
+      return;
+    }
+    const headers = ['姓名/Name', '电话/Phone', '级别/Tier', '车型/Model', '车牌/Plate', '套票类型/PassType', '剩余次数/Remaining', '已洗次数/Used', '购买日期/Start', '到期日期/Expiry', '最近洗车/LastWash', '备注/Notes'];
+    const rows = members.map(m => [
+      m.name, m.phone, m.tier, m.carModel, m.carPlate, m.passType,
+      m.passType === '10+1 Pass' ? m.remainingWashes : 'Unlimited',
+      m.usedCount || 0, m.purchaseDate, m.expiryDate, m.lastWash || '', m.notes || ''
+    ].map(val => `"${String(val).replace(/"/g, '""')}"`).join(','));
+
+    const csvContent = '\uFEFF' + headers.join(',') + '\n' + rows.join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `PitLane_Members_${new Date().toISOString().split('T')[0]}.csv`;
+    link.click();
   }
 </script>
 </body>
