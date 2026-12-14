@@ -7,7 +7,6 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
     <style>
-        /* 多选服务项目面板样式 */
         .service-check-group {
             background-color: #0b1524;
             border: 1px solid #2b456b;
@@ -55,8 +54,6 @@
             margin-bottom: 0;
             width: 100%;
         }
-
-        /* 强制将电脑端日期输入框右侧的日历按钮设为高对比度纯白色 SVG 图标 */
         input[type="date"].form-control-dark {
             color-scheme: dark;
             cursor: pointer;
@@ -430,7 +427,7 @@
     </div>
 </div>
 
-<!-- ==================== 4. 深海青蓝背景区：支持勾选多个项目的预约表单 (默认 0 勾选 + 纯白日历图标) ==================== -->
+<!-- ==================== 4. 深海青蓝背景区：云端实时预约表单 ==================== -->
 <div id="booking-section" class="section-teal-dark">
     <div class="container">
         <div class="p-4 p-md-5 teal-card shadow-lg mx-auto" style="max-width: 900px;">
@@ -465,7 +462,7 @@
                         <input type="text" class="form-control form-control-dark" id="custPlate" placeholder="e.g. BC-PL888" data-ph-zh="例如：BC-PL888" required>
                     </div>
 
-                    <!-- 多选预约项目勾选区 (初始全部未勾选) -->
+                    <!-- 多选预约项目勾选区 -->
                     <div class="col-12 mt-3">
                         <div class="d-flex justify-content-between align-items-center mb-2">
                             <label class="form-label fw-bold text-warning mb-0" data-zh="✅ 勾选想要预约的项目（可同时勾选多项）*">
@@ -669,7 +666,7 @@
                     </div>
 
                     <div class="col-12 text-center mt-4">
-                        <button type="submit" class="btn btn-danger btn-lg px-5 fw-bold" data-zh="确认并提交预约">Confirm & Submit Booking</button>
+                        <button type="submit" id="bookingSubmitBtn" class="btn btn-danger btn-lg px-5 fw-bold" data-zh="确认并提交预约">Confirm & Submit Booking</button>
                     </div>
                 </div>
             </form>
@@ -680,8 +677,14 @@
 <div id="sharedFooter"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="app.js"></script>
 <script>
+    // 初始化 Supabase 云端数据库连接
+    const SUPABASE_URL = 'https://ncfojphmbnpztlekblrd.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_lZq-FY76iLeMOK-Drr0knA_rPf3913u';
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
     document.addEventListener('DOMContentLoaded', () => {
         initSharedLayout('services');
         const today = new Date().toISOString().split('T')[0];
@@ -703,15 +706,13 @@
     function selectServiceAndScroll(val) {
         const checkboxes = document.querySelectorAll('input[name="serviceItem"]');
         checkboxes.forEach(cb => {
-            if (cb.value === val) {
-                cb.checked = true;
-            }
+            if (cb.value === val) cb.checked = true;
         });
         updateSelectedCount();
         document.getElementById('booking-section').scrollIntoView({ behavior: 'smooth' });
     }
 
-    function handleBookingSubmit(event) {
+    async function handleBookingSubmit(event) {
         event.preventDefault();
         const checkedBoxes = Array.from(document.querySelectorAll('input[name="serviceItem"]:checked'));
         if (checkedBoxes.length === 0) {
@@ -719,17 +720,20 @@
             return;
         }
 
-        const selectedList = checkedBoxes.map(cb => cb.value);
-        const combinedServices = selectedList.join(' + ');
+        const submitBtn = document.getElementById('bookingSubmitBtn');
+        const originalText = submitBtn.innerText;
+        submitBtn.disabled = true;
+        submitBtn.innerText = isZh() ? '正在提交预约...' : 'Submitting...';
 
+        const selectedList = checkedBoxes.map(cb => cb.value);
         const newBooking = {
             id: Date.now(),
             name: document.getElementById('custName').value.trim(),
             phone: document.getElementById('custPhone').value.trim(),
             email: document.getElementById('custEmail').value.trim(),
             carModel: document.getElementById('custCarModel').value.trim(),
-            carPlate: document.getElementById('custPlate').value.trim(),
-            pkg: combinedServices,
+            carPlate: document.getElementById('custPlate').value.trim().toUpperCase(),
+            pkg: selectedList.join(' + '),
             pkgs: selectedList,
             date: document.getElementById('bookingDate').value,
             time: `${document.getElementById('bookingHour').value}:${document.getElementById('bookingMinute').value}`,
@@ -737,18 +741,27 @@
             status: "PENDING"
         };
 
-        const bookings = JSON.parse(localStorage.getItem('apex_bookings') || "[]");
-        bookings.push(newBooking);
-        localStorage.setItem('apex_bookings', JSON.stringify(bookings));
+        try {
+            const { error } = await db.from('bookings').insert([newBooking]);
+            if (error) throw error;
 
-        alert(isZh()
-            ? `✅ 预约项目已提交成功！\n\n客户姓名：${newBooking.name}\n预约时间：${newBooking.date} ${newBooking.time}\n车辆信息：${newBooking.carModel} (${newBooking.carPlate})\n已选项目 (${selectedList.length}项)：\n• ${selectedList.join('\n• ')}\n\n门店地址：Unit 195 - 4551 No. 3 Rd, Richmond`
-            : `✅ Service Booking Confirmed!\n\nName: ${newBooking.name}\nDate & Time: ${newBooking.date} at ${newBooking.time}\nVehicle: ${newBooking.carModel} (${newBooking.carPlate})\nBooked Services (${selectedList.length}):\n• ${selectedList.join('\n• ')}\n\nLocation: Unit 195 - 4551 No. 3 Rd, Richmond`
-        );
+            alert(isZh()
+                ? `✅ 预约项目已提交成功！\n\n客户姓名：${newBooking.name}\n预约时间：${newBooking.date} ${newBooking.time}\n车辆信息：${newBooking.carModel} (${newBooking.carPlate})\n已选项目 (${selectedList.length}项)：\n• ${selectedList.join('\n• ')}\n\n门店地址：Unit 195 - 4551 No. 3 Rd, Richmond`
+                : `✅ Service Booking Confirmed!\n\nName: ${newBooking.name}\nDate & Time: ${newBooking.date} at ${newBooking.time}\nVehicle: ${newBooking.carModel} (${newBooking.carPlate})\nBooked Services (${selectedList.length}):\n• ${selectedList.join('\n• ')}\n\nLocation: Unit 195 - 4551 No. 3 Rd, Richmond`
+            );
 
-        event.target.reset();
-        updateSelectedCount();
-        window.location.href = 'index.html';
+            event.target.reset();
+            updateSelectedCount();
+            window.location.href = 'index.html?viewsite=1';
+        } catch (err) {
+            console.error('Supabase insert error:', err);
+            alert(isZh()
+                ? `❌ 提交失败，请检查网络或致电 (604) 303-8885 预约。\n错误信息：${err.message}`
+                : `❌ Booking failed. Please check your connection or call (604) 303-8885.\nError: ${err.message}`
+            );
+            submitBtn.disabled = false;
+            submitBtn.innerText = originalText;
+        }
     }
 </script>
 </body>
