@@ -180,7 +180,7 @@ function initSharedLayout(activePage) {
                     <form onsubmit="handleAdminLogin(event)">
                         <div class="mb-3">
                             <label class="form-label small fw-bold text-white">Manager / Owner Email (管理员邮箱)</label>
-                            <input type="email" class="form-control form-control-dark" id="loginEmail" placeholder="boss@pitlane.ca / manager@pitlane.ca" autocomplete="username" required>
+                            <input type="email" class="form-control form-control-dark" id="loginEmail" placeholder="PitLane8885@gmail.com" autocomplete="username" required>
                         </div>
                         <div class="mb-3">
                             <label class="form-label small fw-bold text-white">Password (登录密码)</label>
@@ -324,9 +324,8 @@ function handleAdminLogin(event) {
     const keepLoggedIn = document.getElementById('keepLoggedInCheck').checked;
     const frontDeskAuto = document.getElementById('frontDeskAutoOpenCheck').checked;
 
-    if ((email === 'boss@pitlane.ca' || email === 'manager@pitlane.ca') && pwd === '123456') {
-        const roleTitle = email.startsWith('manager') ? 'Manager (门店经理)' : 'Owner (老板)';
-        const adminData = JSON.stringify({ name: roleTitle, email, role: "ADMIN" });
+    if (email === 'pitlane8885@gmail.com' && pwd === 'PitLane2026!') {
+        const adminData = JSON.stringify({ name: 'Pit Lane Admin (门店管理)', email: 'PitLane8885@gmail.com', role: "ADMIN" });
 
         localStorage.setItem('apex_user', adminData);
         if (keepLoggedIn) {
@@ -343,7 +342,7 @@ function handleAdminLogin(event) {
 
         window.location.href = "admin.html";
     } else {
-        alert('Invalid Manager/Owner credentials! / 经理或老板账号密码错误！');
+        alert('Invalid Manager/Owner credentials! / 管理员邮箱或密码错误！');
     }
 }
 
