@@ -3,7 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Portal - Bookings & Members | PIT LANE Hand Car Wash & Detailing</title>
+    <title>Admin Portal - Bookings, Members & Notice | PIT LANE Hand Car Wash & Detailing</title>
+    <link rel="icon" type="image/png" href="/favicon.png">
+    <link rel="apple-touch-icon" href="/favicon.png">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
     <style>
@@ -50,6 +52,19 @@
         .member-expiring-row {
             background-color: #fffbeb !important;
         }
+        .notice-preview-banner {
+            background: linear-gradient(90deg, #b91c1c, #dc2626);
+            color: #ffffff;
+            padding: 11px 18px;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 0.92rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            text-align: center;
+        }
     </style>
 </head>
 <body>
@@ -60,7 +75,8 @@
     <div class="d-flex gap-1">
         <button class="btn btn-sm btn-danger fw-bold" id="mob-tab-bookings" onclick="switchAdminTab('bookings')">📅 预约</button>
         <button class="btn btn-sm btn-outline-light fw-bold" id="mob-tab-members" onclick="switchAdminTab('members')">💳 会员</button>
-        <button class="btn btn-sm btn-outline-warning" onclick="syncCloudData(true)" title="Refresh">🔄</button>
+        <button class="btn btn-sm btn-outline-light fw-bold" id="mob-tab-notice" onclick="switchAdminTab('notice')">📢 公告</button>
+        <button class="btn btn-sm btn-outline-warning" onclick="syncCloudData(true, false)" title="Refresh">🔄</button>
         <a href="index.html?viewsite=1" class="btn btn-sm btn-outline-info">🏠</a>
         <button class="btn btn-sm btn-outline-danger" onclick="adminLogout()">退出</button>
     </div>
@@ -90,8 +106,14 @@
                         <span class="badge bg-primary" id="sideMemberCount">0</span>
                     </a>
                 </li>
+                <li class="nav-item mt-1">
+                    <a class="nav-link d-flex justify-content-between align-items-center" id="nav-tab-notice" href="javascript:void(0)" onclick="switchAdminTab('notice')">
+                        <span>📢 首页公告通知<br><small class="opacity-75">Homepage Notice</small></span>
+                        <span class="badge bg-secondary" id="sideNoticeStatus">OFF</span>
+                    </a>
+                </li>
                 <li class="nav-item mt-3">
-                    <button class="btn btn-outline-warning btn-sm w-100 fw-bold" onclick="syncCloudData(true)" id="syncBtn">
+                    <button class="btn btn-outline-warning btn-sm w-100 fw-bold" onclick="syncCloudData(true, false)" id="syncBtn">
                         🔄 立即同步云端 / Sync Now
                     </button>
                     <div class="text-center text-white-50 mt-1" style="font-size:0.72rem;" id="lastSyncLabel">云端连接中...</div>
@@ -289,6 +311,80 @@
                             </thead>
                             <tbody id="adminMembersTable"></tbody>
                         </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ========================================================================= -->
+            <!-- 模块三：首页节假日 / 闭店公告通知管理 (HOMEPAGE NOTICE TAB) -->
+            <!-- ========================================================================= -->
+            <div id="section-notice" style="display: none;">
+                <div class="admin-light-panel p-4 mb-4">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3 pb-3 border-bottom">
+                        <div>
+                            <h5 class="fw-bold text-dark mb-1">📢 首页公告 / 节假日闭店通知 / Homepage Notice Banner</h5>
+                            <small class="text-secondary">开启后将实时挂在官网主页顶部导航栏正下方（顾客可点右上角 × 关闭）；任意内容均支持一键自动中英互译与切换。</small>
+                        </div>
+                        <div class="form-check form-switch fs-5 mb-0">
+                            <input class="form-check-input" type="checkbox" id="noticeActiveToggle" onchange="updateNoticePreview()" style="cursor:pointer;">
+                            <label class="form-check-label fw-bold text-danger" for="noticeActiveToggle" style="cursor:pointer;">
+                                在官网主页显示此通知 / Show on Homepage
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold text-dark">
+                                中文通知内容 <span class="text-secondary fw-normal small">(只需填中文或英文任意一边即可)</span>
+                            </label>
+                            <textarea id="noticeZhInput" class="form-control border-secondary" rows="3"
+                                      oninput="updateNoticePreview()"
+                                      placeholder="例如：重要通知：12月25日圣诞节门店闭店休息一天，12月26日正常营业，感谢您的理解！"></textarea>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold text-dark">
+                                English Notice <span class="text-secondary fw-normal small">(Auto-translates if edited on Chinese side)</span>
+                            </label>
+                            <textarea id="noticeEnInput" class="form-control border-secondary" rows="3"
+                                      oninput="updateNoticePreview()"
+                                      placeholder="e.g., Holiday Notice: We will be closed on Dec 25 for Christmas and reopen on Dec 26. Thank you!"></textarea>
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-4">
+                        <button type="button" class="btn btn-outline-primary fw-bold" id="translateNoticeBtn" onclick="autoTranslateNotice()">
+                            ⚡ 一键中英互译 / Auto Translate
+                        </button>
+                        <button type="button" class="btn btn-danger fw-bold px-4" id="saveNoticeBtn" onclick="saveAdminNotice()">
+                            💾 保存并同步到首页 / Save &amp; Publish
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm ms-auto" onclick="clearAdminNoticeInputs()">
+                            🗑️ 清空输入框 / Clear
+                        </button>
+                    </div>
+                    <div id="noticeSaveStatus" class="small fw-bold mb-3"></div>
+
+                    <!-- 首页展示实时预览区 -->
+                    <div class="p-3 rounded bg-light border">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="fw-bold text-dark small">👀 官网主页横幅实时预览 / Live Homepage Preview</span>
+                            <span class="badge" id="noticePreviewStateBadge">未开启 / Hidden</span>
+                        </div>
+                        <div class="mb-2">
+                            <small class="text-secondary d-block mb-1">中文界面显示效果 (Chinese View):</small>
+                            <div class="notice-preview-banner">
+                                <span>📢</span>
+                                <span id="noticePreviewZh">（尚未输入中文内容）</span>
+                            </div>
+                        </div>
+                        <div>
+                            <small class="text-secondary d-block mb-1">英文界面显示效果 (English View):</small>
+                            <div class="notice-preview-banner">
+                                <span>📢</span>
+                                <span id="noticePreviewEn">(No English notice entered yet)</span>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -525,6 +621,9 @@
     let currentRange = 'week';
     let cachedBookings = [];
     let cachedMembers = [];
+    let noticeInitialized = false;
+    let lastSavedNoticeZh = '';
+    let lastSavedNoticeEn = '';
 
     document.addEventListener('DOMContentLoaded', () => {
         injectFavicon();
@@ -546,20 +645,21 @@
         `;
 
         // 首次加载云端数据，并设置每 30 秒自动静默同步一次
-        syncCloudData(false);
-        setInterval(() => syncCloudData(false), 30000);
+        syncCloudData(false, false);
+        setInterval(() => syncCloudData(false, true), 30000);
     });
 
-    // 从 Supabase 拉取最新的预约和会员数据
-    async function syncCloudData(showAlertOnError) {
+    // 从 Supabase 拉取最新的预约、会员和首页公告数据
+    async function syncCloudData(showAlertOnError, isAutoRefresh = false) {
         const label = document.getElementById('lastSyncLabel');
         const syncBtn = document.getElementById('syncBtn');
         if (syncBtn) syncBtn.disabled = true;
 
         try {
-            const [bRes, mRes] = await Promise.all([
+            const [bRes, mRes, nRes] = await Promise.all([
                 db.from('bookings').select('*'),
-                db.from('members').select('*')
+                db.from('members').select('*'),
+                db.from('site_notices').select('*').eq('id', 1).maybeSingle()
             ]);
 
             if (bRes.error) throw bRes.error;
@@ -570,6 +670,15 @@
 
             renderBookingsUI();
             renderMembersUI();
+
+            // 更新公告状态徽标（后台每 30 秒自动刷新时不覆盖正在输入中的文本框）
+            if (!nRes.error && nRes.data) {
+                updateNoticeSideBadge(!!nRes.data.is_active);
+                if (!noticeInitialized || !isAutoRefresh) {
+                    applyNoticeToForm(nRes.data);
+                    noticeInitialized = true;
+                }
+            }
 
             const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
             if (label) label.innerText = `✅ 已同步 / Synced ${nowTime}`;
@@ -592,21 +701,193 @@
     }
 
     function switchAdminTab(tabName) {
-        const isBookings = (tabName === 'bookings');
-        document.getElementById('section-bookings').style.display = isBookings ? 'block' : 'none';
-        document.getElementById('section-members').style.display = isBookings ? 'none' : 'block';
+        const tabs = ['bookings', 'members', 'notice'];
+        tabs.forEach(t => {
+            const isActive = (t === tabName);
+            const sec = document.getElementById('section-' + t);
+            const nav = document.getElementById('nav-tab-' + t);
+            const mob = document.getElementById('mob-tab-' + t);
+            if (sec) sec.style.display = isActive ? 'block' : 'none';
+            if (nav) nav.classList.toggle('active', isActive);
+            if (mob) mob.className = isActive ? 'btn btn-sm btn-danger fw-bold' : 'btn btn-sm btn-outline-light fw-bold';
+        });
 
-        document.getElementById('nav-tab-bookings').classList.toggle('active', isBookings);
-        document.getElementById('nav-tab-members').classList.toggle('active', !isBookings);
+        if (tabName !== 'notice') {
+            syncCloudData(false, true);
+        } else {
+            updateNoticePreview();
+        }
+    }
 
-        const mobB = document.getElementById('mob-tab-bookings');
-        const mobM = document.getElementById('mob-tab-members');
-        if (mobB && mobM) {
-            mobB.className = isBookings ? 'btn btn-sm btn-danger fw-bold' : 'btn btn-sm btn-outline-light fw-bold';
-            mobM.className = !isBookings ? 'btn btn-sm btn-danger fw-bold' : 'btn btn-sm btn-outline-light fw-bold';
+    // =========================================================================
+    // 模块三：首页节假日 / 闭店公告通知管理逻辑 (Supabase Cloud + 自动互译)
+    // =========================================================================
+    function updateNoticeSideBadge(isActive) {
+        const badge = document.getElementById('sideNoticeStatus');
+        if (!badge) return;
+        badge.innerText = isActive ? 'ON' : 'OFF';
+        badge.className = isActive ? 'badge bg-success' : 'badge bg-secondary';
+    }
+
+    function applyNoticeToForm(data) {
+        const toggle = document.getElementById('noticeActiveToggle');
+        const zhEl = document.getElementById('noticeZhInput');
+        const enEl = document.getElementById('noticeEnInput');
+        if (!toggle || !zhEl || !enEl) return;
+
+        toggle.checked = !!data.is_active;
+        zhEl.value = data.message_zh || '';
+        enEl.value = data.message_en || '';
+        lastSavedNoticeZh = zhEl.value.trim();
+        lastSavedNoticeEn = enEl.value.trim();
+        updateNoticePreview();
+    }
+
+    function updateNoticePreview() {
+        const isActive = document.getElementById('noticeActiveToggle').checked;
+        const zh = document.getElementById('noticeZhInput').value.trim();
+        const en = document.getElementById('noticeEnInput').value.trim();
+
+        const badge = document.getElementById('noticePreviewStateBadge');
+        badge.innerText = isActive ? '✅ 主页已开启显示 / Visible on Homepage' : '⏸️ 主页暂不显示 / Hidden';
+        badge.className = isActive ? 'badge bg-success' : 'badge bg-secondary';
+
+        document.getElementById('noticePreviewZh').textContent = zh || en || '（尚未输入中文内容）';
+        document.getElementById('noticePreviewEn').textContent = en || zh || '(No English notice entered yet)';
+    }
+
+    function clearAdminNoticeInputs() {
+        document.getElementById('noticeZhInput').value = '';
+        document.getElementById('noticeEnInput').value = '';
+        document.getElementById('noticeSaveStatus').innerHTML = '';
+        updateNoticePreview();
+    }
+
+    async function translateNoticeText(text, fromLang, toLang) {
+        if (!text) return '';
+        try {
+            const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${fromLang}|${toLang}`;
+            const res = await fetch(url);
+            const json = await res.json();
+            const translated = json && json.responseData && json.responseData.translatedText;
+            if (translated && !translated.toUpperCase().includes('MYMEMORY WARNING')) {
+                return translated;
+            }
+        } catch (err) {
+            console.warn('Auto-translate error:', err);
+        }
+        return '';
+    }
+
+    async function autoTranslateNotice() {
+        const zhEl = document.getElementById('noticeZhInput');
+        const enEl = document.getElementById('noticeEnInput');
+        const statusEl = document.getElementById('noticeSaveStatus');
+        const btn = document.getElementById('translateNoticeBtn');
+
+        const zh = zhEl.value.trim();
+        const en = enEl.value.trim();
+        if (!zh && !en) {
+            alert('⚠️ 请先在中文或英文框中输入通知内容！\nPlease enter notice text in either Chinese or English first.');
+            return;
         }
 
-        syncCloudData(false);
+        btn.disabled = true;
+        statusEl.className = 'small fw-bold mb-3 text-primary';
+        statusEl.innerText = '⏳ 正在自动翻译，请稍候... / Translating...';
+
+        try {
+            if (zh && !en) {
+                const resEn = await translateNoticeText(zh, 'zh-CN', 'en');
+                if (resEn) enEl.value = resEn;
+            } else if (!zh && en) {
+                const resZh = await translateNoticeText(en, 'en', 'zh-CN');
+                if (resZh) zhEl.value = resZh;
+            } else {
+                // 两边都有字时：哪边刚改动就以哪边为准；若都没改则默认以中文重译英文
+                const zhChanged = (zh !== lastSavedNoticeZh);
+                const enChanged = (en !== lastSavedNoticeEn);
+                if (enChanged && !zhChanged) {
+                    const resZh = await translateNoticeText(en, 'en', 'zh-CN');
+                    if (resZh) zhEl.value = resZh;
+                } else {
+                    const resEn = await translateNoticeText(zh, 'zh-CN', 'en');
+                    if (resEn) enEl.value = resEn;
+                }
+            }
+            updateNoticePreview();
+            statusEl.className = 'small fw-bold mb-3 text-success';
+            statusEl.innerText = '✅ 翻译完成！您可以核对微调后点击红色按钮保存发布。 / Translated! Review and click Save & Publish.';
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    async function saveAdminNotice() {
+        const isActive = document.getElementById('noticeActiveToggle').checked;
+        const zhEl = document.getElementById('noticeZhInput');
+        const enEl = document.getElementById('noticeEnInput');
+        const statusEl = document.getElementById('noticeSaveStatus');
+        const saveBtn = document.getElementById('saveNoticeBtn');
+
+        let msgZh = zhEl.value.trim();
+        let msgEn = enEl.value.trim();
+
+        if (isActive && !msgZh && !msgEn) {
+            alert('⚠️ 您开启了首页显示开关，请至少输入中文或英文通知内容！\nPlease enter a notice message before enabling.');
+            return;
+        }
+
+        saveBtn.disabled = true;
+        statusEl.className = 'small fw-bold mb-3 text-primary';
+
+        try {
+            // 智能防漏翻：若只填了一边，或只修改了其中一边而忘了更新另一边，保存时自动同步翻译
+            const zhChanged = (msgZh !== lastSavedNoticeZh);
+            const enChanged = (msgEn !== lastSavedNoticeEn);
+
+            if (msgZh && (!msgEn || (zhChanged && !enChanged))) {
+                statusEl.innerText = '⏳ 正在自动同步英文版本... / Auto-translating English version...';
+                const autoEn = await translateNoticeText(msgZh, 'zh-CN', 'en');
+                if (autoEn) {
+                    msgEn = autoEn;
+                    enEl.value = msgEn;
+                }
+            } else if (msgEn && (!msgZh || (enChanged && !zhChanged))) {
+                statusEl.innerText = '⏳ 正在自动同步中文版本... / Auto-translating Chinese version...';
+                const autoZh = await translateNoticeText(msgEn, 'en', 'zh-CN');
+                if (autoZh) {
+                    msgZh = autoZh;
+                    zhEl.value = msgZh;
+                }
+            }
+
+            const { error } = await db.from('site_notices').upsert({
+                id: 1,
+                is_active: isActive,
+                message_zh: msgZh,
+                message_en: msgEn,
+                updated_at: new Date().toISOString()
+            });
+
+            if (error) throw error;
+
+            lastSavedNoticeZh = msgZh;
+            lastSavedNoticeEn = msgEn;
+            updateNoticeSideBadge(isActive);
+            updateNoticePreview();
+
+            statusEl.className = 'small fw-bold mb-3 text-success';
+            statusEl.innerText = isActive
+                ? '✅ 已保存中英双语通知并实时同步到官网首页！ / Notice published to homepage!'
+                : '✅ 已关闭官网首页公告显示！ / Homepage notice turned off!';
+        } catch (err) {
+            statusEl.className = 'small fw-bold mb-3 text-danger';
+            statusEl.innerText = '❌ 保存失败 / Save failed: ' + err.message;
+            alert('❌ 保存公告失败（请确认已在 Supabase 对 site_notices 关闭 RLS）：\n' + err.message);
+        } finally {
+            saveBtn.disabled = false;
+        }
     }
 
     // =========================================================================
@@ -783,7 +1064,7 @@
             alert('❌ 更新状态失败 / Update failed: ' + error.message);
             return;
         }
-        await syncCloudData(false);
+        await syncCloudData(false, true);
     }
 
     async function deleteBooking(bookingId) {
@@ -793,7 +1074,7 @@
             alert('❌ 删除失败 / Delete failed: ' + error.message);
             return;
         }
-        await syncCloudData(false);
+        await syncCloudData(false, true);
     }
 
     function openEditBookingModal(bookingId) {
@@ -853,7 +1134,7 @@
         }
 
         bootstrap.Modal.getInstance(document.getElementById('editBookingModal')).hide();
-        await syncCloudData(false);
+        await syncCloudData(false, true);
         alert('✅ 预约信息修改已同步至云端！\nBooking details updated in cloud!');
     }
 
@@ -1124,7 +1405,7 @@
             }
 
             bootstrap.Modal.getInstance(document.getElementById('memberModal')).hide();
-            await syncCloudData(false);
+            await syncCloudData(false, true);
             alert(idVal ? '✅ 会员信息修改已同步至云端！\nMember updated in cloud!' : '✅ 新会员已成功保存至云端档案！\nNew member saved to cloud!');
         } catch (err) {
             alert('❌ 保存会员失败 / Save member failed:\n' + err.message);
@@ -1166,7 +1447,7 @@
             alert('❌ 核销次数失败 / Update failed: ' + error.message);
             return;
         }
-        await syncCloudData(false);
+        await syncCloudData(false, true);
     }
 
     async function recordUnlimitedWash(memberId) {
@@ -1192,7 +1473,7 @@
             alert('❌ 打卡失败 / Check-in failed: ' + error.message);
             return;
         }
-        await syncCloudData(false);
+        await syncCloudData(false, true);
     }
 
     async function deleteMember(memberId) {
@@ -1205,7 +1486,7 @@
             alert('❌ 删除失败 / Delete failed: ' + error.message);
             return;
         }
-        await syncCloudData(false);
+        await syncCloudData(false, true);
     }
 
     function openMemberHistoryModal(memberId) {

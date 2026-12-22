@@ -51,7 +51,40 @@ const PIT_LANE_LOGO_SVG = `
     <ellipse cx="105" cy="82" rx="2.8" ry="3.2" fill="#f8fafc"/>
 </svg>`;
 
-// 2. 启动时立即恢复持久化管理员会话（确保电脑关机重启后仍保持登录状态）
+// 2. Supabase 云端连接配置（供首页公告与共享功能读取）
+const PL_SUPABASE_URL = 'https://ncfojphmbnpztlekblrd.supabase.co';
+const PL_SUPABASE_KEY = 'sb_publishable_lZq-FY76iLeMOK-Drr0knA_rPf3913u';
+let cachedStoreNotice = null;
+let currentNoticeVersion = '';
+
+// 自动获取或按需加载 Supabase 客户端（无需在 index.html 手动引入脚本）
+function getPitLaneSupabaseClient() {
+    return new Promise((resolve, reject) => {
+        if (window.__plSupabaseClient) {
+            resolve(window.__plSupabaseClient);
+            return;
+        }
+        const createIt = () => {
+            if (window.supabase && typeof window.supabase.createClient === 'function') {
+                window.__plSupabaseClient = window.supabase.createClient(PL_SUPABASE_URL, PL_SUPABASE_KEY);
+                resolve(window.__plSupabaseClient);
+            } else {
+                reject(new Error('Supabase SDK unavailable'));
+            }
+        };
+        if (window.supabase && typeof window.supabase.createClient === 'function') {
+            createIt();
+            return;
+        }
+        const script = document.createElement('script');
+        script.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+        script.onload = createIt;
+        script.onerror = () => reject(new Error('Failed to load Supabase SDK'));
+        document.head.appendChild(script);
+    });
+}
+
+// 3. 启动时立即恢复持久化管理员会话（确保电脑关机重启后仍保持登录状态）
 (function restorePersistentAdminSession() {
     const savedAdmin = localStorage.getItem('apex_persistent_admin');
     if (savedAdmin && !localStorage.getItem('apex_user')) {
@@ -59,16 +92,17 @@ const PIT_LANE_LOGO_SVG = `
     }
 })();
 
+// 优先保留 HTML 中已配置的 favicon.png；若未配置则自动指向 /favicon.png
 function injectFavicon() {
     try {
         let link = document.querySelector("link[rel~='icon']");
         if (!link) {
             link = document.createElement('link');
             link.rel = 'icon';
+            link.type = 'image/png';
+            link.href = 'favicon.png';
             document.head.appendChild(link);
         }
-        link.type = 'image/svg+xml';
-        link.href = 'data:image/svg+xml;utf8,' + encodeURIComponent(PIT_LANE_LOGO_SVG.trim());
     } catch (e) {
         console.warn('Favicon injection skipped:', e);
     }
@@ -140,6 +174,12 @@ function initSharedLayout(activePage) {
                 </div>
             </div>
         </nav>`;
+    }
+
+    // 主页自动在导航栏正下方挂载节假日/闭店公告横幅
+    if (activePage === 'home') {
+        ensureHomepageNoticeBanner();
+        loadStoreNotice();
     }
 
     const footerPlaceholder = document.getElementById('sharedFooter');
@@ -269,6 +309,120 @@ function initSharedLayout(activePage) {
     applyCurrentLanguage();
 }
 
+// =========================================================================
+// 首页门店公告横幅（自动挂载在导航栏下方、支持关闭与任意内容中英文互切）
+// =========================================================================
+function ensureHomepageNoticeBanner() {
+    if (document.getElementById('storeNoticeBanner')) return;
+    const navPlaceholder = document.getElementById('sharedNavbar');
+    if (!navPlaceholder) return;
+
+    const banner = document.createElement('div');
+    banner.id = 'storeNoticeBanner';
+    banner.className = 'notranslate';
+    banner.style.cssText = 'display:none; background:linear-gradient(90deg, #b91c1c, #dc2626); color:#ffffff; padding:12px 20px; position:relative; z-index:990; border-bottom:1px solid rgba(255,255,255,0.22); box-shadow:0 4px 12px rgba(0,0,0,0.35);';
+    banner.innerHTML = `
+        <div style="max-width:1200px; margin:0 auto; display:flex; align-items:center; justify-content:center; gap:10px; padding-right:32px; text-align:center; font-size:0.95rem; font-weight:600; line-height:1.45;">
+            <span style="flex-shrink:0;">📢</span>
+            <span id="storeNoticeText"></span>
+        </div>
+        <button type="button" id="closeNoticeBtn" onclick="dismissStoreNotice()" aria-label="Close notice" title="Close / 关闭通知"
+                style="position:absolute; right:14px; top:50%; transform:translateY(-50%); background:rgba(0,0,0,0.22); border:1px solid rgba(255,255,255,0.35); border-radius:50%; width:28px; height:28px; color:#ffffff; font-size:18px; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center;">
+            &times;
+        </button>
+    `;
+    navPlaceholder.insertAdjacentElement('afterend', banner);
+}
+
+async function translateNoticeFallback(text, fromLang, toLang) {
+    if (!text) return '';
+    try {
+        const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${fromLang}|${toLang}`;
+        const res = await fetch(url);
+        const json = await res.json();
+        const translated = json && json.responseData && json.responseData.translatedText;
+        if (translated && !translated.toUpperCase().includes('MYMEMORY WARNING')) {
+            return translated;
+        }
+    } catch (err) {
+        console.warn('Notice fallback translation skipped:', err);
+    }
+    return '';
+}
+
+async function renderStoreNotice() {
+    const banner = document.getElementById('storeNoticeBanner');
+    const textEl = document.getElementById('storeNoticeText');
+    if (!banner || !textEl) return;
+
+    if (!cachedStoreNotice || !cachedStoreNotice.is_active) {
+        banner.style.display = 'none';
+        return;
+    }
+
+    if (currentNoticeVersion && sessionStorage.getItem('dismissed_pitlane_notice') === currentNoticeVersion) {
+        banner.style.display = 'none';
+        return;
+    }
+
+    const wantZh = isZh();
+    let zhText = (cachedStoreNotice.message_zh || '').trim();
+    let enText = (cachedStoreNotice.message_en || '').trim();
+
+    // 兜底翻译：万一数据库里只有单语，前端自动翻一次并缓存，后续中英切换 0 延迟
+    if (wantZh && !zhText && enText) {
+        const autoZh = await translateNoticeFallback(enText, 'en', 'zh-CN');
+        zhText = autoZh || enText;
+        cachedStoreNotice.message_zh = zhText;
+    } else if (!wantZh && !enText && zhText) {
+        const autoEn = await translateNoticeFallback(zhText, 'zh-CN', 'en');
+        enText = autoEn || zhText;
+        cachedStoreNotice.message_en = enText;
+    }
+
+    const displayText = wantZh ? (zhText || enText) : (enText || zhText);
+    if (displayText) {
+        textEl.textContent = displayText;
+        banner.style.display = 'block';
+    } else {
+        banner.style.display = 'none';
+    }
+}
+
+async function loadStoreNotice() {
+    const banner = document.getElementById('storeNoticeBanner');
+    if (!banner) return;
+
+    try {
+        const client = await getPitLaneSupabaseClient();
+        const { data, error } = await client
+            .from('site_notices')
+            .select('*')
+            .eq('id', 1)
+            .maybeSingle();
+
+        if (error || !data || !data.is_active) {
+            cachedStoreNotice = null;
+            banner.style.display = 'none';
+            return;
+        }
+
+        cachedStoreNotice = data;
+        currentNoticeVersion = data.updated_at || 'v1';
+        await renderStoreNotice();
+    } catch (err) {
+        console.error('加载门店公告失败:', err);
+    }
+}
+
+function dismissStoreNotice() {
+    const banner = document.getElementById('storeNoticeBanner');
+    if (banner) banner.style.display = 'none';
+    if (currentNoticeVersion) {
+        sessionStorage.setItem('dismissed_pitlane_notice', currentNoticeVersion);
+    }
+}
+
 function toggleLanguage() {
     const nextLang = isZh() ? 'en' : 'zh';
     localStorage.setItem('pl_lang', nextLang);
@@ -294,6 +448,9 @@ function applyCurrentLanguage() {
         }
         input.placeholder = zhMode ? input.dataset.phZh : input.dataset.phEn;
     });
+
+    // 切换语言时立刻同步切换首页公告栏的中英文内容
+    renderStoreNotice();
 }
 
 function checkCurrentUser() {
