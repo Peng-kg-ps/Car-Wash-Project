@@ -70,6 +70,146 @@
             background-size: 18px 18px !important;
             cursor: pointer;
         }
+
+        /* 预约日期概览卡片与时间段点选网格 */
+        .schedule-panel {
+            background-color: #0b1524;
+            border: 1px solid #2b456b;
+            border-radius: 10px;
+            padding: 16px;
+        }
+        .date-strip {
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            padding-bottom: 8px;
+            scrollbar-width: thin;
+            scrollbar-color: #334155 #0b1524;
+        }
+        .date-pill-btn {
+            flex: 0 0 auto;
+            min-width: 92px;
+            background: #111f36;
+            border: 1px solid #2b456b;
+            border-radius: 8px;
+            padding: 8px 10px;
+            color: #e2e8f0;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .date-pill-btn:hover {
+            border-color: #38bdf8;
+            background: #162947;
+        }
+        .date-pill-btn.active {
+            background: #dc2626;
+            border-color: #f87171;
+            color: #ffffff;
+            box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.35);
+        }
+        .date-pill-day {
+            font-size: 0.74rem;
+            opacity: 0.82;
+        }
+        .date-pill-num {
+            font-size: 0.96rem;
+            font-weight: 800;
+            margin: 2px 0;
+        }
+        .date-pill-count {
+            font-size: 0.72rem;
+            padding: 2px 6px;
+            border-radius: 999px;
+            display: inline-block;
+            font-weight: 700;
+        }
+        .count-open {
+            background: rgba(22, 163, 74, 0.22);
+            color: #86efac;
+        }
+        .count-busy {
+            background: rgba(245, 158, 11, 0.24);
+            color: #fde68a;
+        }
+        .count-full {
+            background: rgba(148, 163, 184, 0.25);
+            color: #cbd5e1;
+        }
+        .date-pill-btn.active .date-pill-count {
+            background: rgba(0, 0, 0, 0.28);
+            color: #ffffff;
+        }
+        .day-summary-box {
+            background: #0f1d33;
+            border: 1px solid #1e3a5f;
+            border-radius: 8px;
+            padding: 12px 14px;
+            margin-bottom: 14px;
+        }
+        .booked-time-chip {
+            display: inline-block;
+            background: rgba(220, 38, 38, 0.18);
+            border: 1px solid rgba(248, 113, 113, 0.45);
+            color: #fca5a5;
+            font-size: 0.78rem;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 999px;
+        }
+        .time-slot-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+            gap: 8px;
+        }
+        .time-slot-btn {
+            background: #111f36;
+            border: 1px solid #335585;
+            border-radius: 8px;
+            padding: 10px 6px;
+            color: #f8fafc;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            line-height: 1.2;
+        }
+        .time-slot-btn:hover:not(:disabled) {
+            border-color: #38bdf8;
+            background: #172e52;
+            transform: translateY(-1px);
+        }
+        .time-slot-btn.selected {
+            background: #dc2626;
+            border-color: #fca5a5;
+            color: #ffffff;
+            box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.4);
+        }
+        .time-slot-btn.booked {
+            background: #1e293b;
+            border-color: #334155;
+            color: #64748b;
+            cursor: not-allowed;
+        }
+        .time-slot-btn.booked .slot-clock {
+            text-decoration: line-through;
+        }
+        .time-slot-btn.past {
+            background: #0f172a;
+            border-color: #1e293b;
+            color: #475569;
+            cursor: not-allowed;
+        }
+        .slot-clock {
+            font-size: 0.96rem;
+            font-weight: 800;
+            display: block;
+        }
+        .slot-state {
+            font-size: 0.72rem;
+            display: block;
+            margin-top: 3px;
+            opacity: 0.9;
+        }
     </style>
 </head>
 <body class="d-flex flex-column min-vh-100">
@@ -435,10 +575,10 @@
     <div class="container">
         <div class="p-4 p-md-5 teal-card shadow-lg mx-auto" style="max-width: 900px;">
             <div class="text-center mb-4">
-                <span class="badge bg-danger mb-2" data-zh="在线预约项目（支持多选）">BOOK SERVICES ONLINE (MULTI-SELECT)</span>
-                <h2 class="fw-bold text-white" data-zh="填写您的车辆并勾选预约项目">Schedule Your Wash or Detailing Services</h2>
-                <p class="text-white-50" data-zh="您可以同时勾选多个想要体验的项目！无需在线预付，到店看车确认后再付款。">
-                    You can check multiple services below! No prepayment required — pay in-store after inspection.
+                <span class="badge bg-danger mb-2" data-zh="在线预约项目（每时段限约 1 车 · 支持多选）">BOOK SERVICES ONLINE (1 VEHICLE PER SLOT · MULTI-SELECT)</span>
+                <h2 class="fw-bold text-white" data-zh="填写您的车辆并选择空闲预约时段">Schedule Your Wash or Detailing Services</h2>
+                <p class="text-white-50" data-zh="您可以实时查看每日预约人数与空闲时间段，无需在线预付，到店看车确认后再付款。">
+                    Check real-time daily availability and pick an open time slot. No prepayment required — pay in-store after inspection.
                 </p>
             </div>
 
@@ -471,7 +611,7 @@
                             <label class="form-label fw-bold text-warning mb-0" data-zh="✅ 勾选想要预约的项目（可同时勾选多项）*">
                                 ✅ Check Desired Services or Passes (Multiple Selection Allowed) *
                             </label>
-                            <span class="badge bg-secondary" id="selectedCountBadge">已选 0 项 / 0 Selected</span>
+                            <span class="badge bg-secondary" id="selectedCountBadge">0 Selected</span>
                         </div>
 
                         <div class="service-check-group" id="bookingServiceCheckboxes">
@@ -635,36 +775,54 @@
                         </div>
                     </div>
 
-                    <div class="col-md-6 mt-3">
-                        <label class="form-label fw-bold text-white d-flex justify-content-between align-items-center">
-                            <span data-zh="预约日期与具体时间 *">Appointment Date & Time *</span>
-                            <span class="badge bg-secondary fw-normal" data-zh="年-月-日">YYYY-MM-DD</span>
-                        </label>
-                        <div class="row g-2">
-                            <div class="col-6">
-                                <span class="small text-white-50 d-block" data-zh="📅 选择日期">📅 Date</span>
-                                <input type="date" class="form-control form-control-dark" id="bookingDate" onclick="this.showPicker && this.showPicker()" required>
+                    <!-- ==================== 新增：可视化预约日期人数与空闲时段选择区 ==================== -->
+                    <div class="col-12 mt-3">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                            <label class="form-label fw-bold text-white mb-0" data-zh="📅 选择预约日期与空闲时间段（每个时段仅限 1 辆车）*">
+                                📅 Select Date & Available Time Slot (1 Vehicle per Slot) *
+                            </label>
+                            <button type="button" class="btn btn-outline-info btn-sm py-0 px-2" onclick="refreshBookedSlots(true)" data-zh="🔄 刷新实时名额">
+                                🔄 Refresh Availability
+                            </button>
+                        </div>
+
+                        <div class="schedule-panel">
+                            <!-- 未来 14 天快速切换与每日人数概览 -->
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                                <span class="small text-white-50" data-zh="未来 14 天预约人数一览（点击切换日期）：">Next 14 Days Overview (Click a day):</span>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="small text-white-50 text-nowrap" data-zh="或自选任意日期：">Or pick any date:</span>
+                                    <input type="date" class="form-control form-control-sm form-control-dark" id="bookingDate"
+                                           style="width: 155px;"
+                                           onclick="this.showPicker && this.showPicker()"
+                                           onchange="onBookingDateInputChange()" required>
+                                </div>
                             </div>
-                            <div class="col-3">
-                                <span class="small text-white-50 d-block" data-zh="⏰ 小时">⏰ Hour</span>
-                                <select class="form-select form-select-dark" id="bookingHour" required>
-                                    <option value="09">09</option><option value="10" selected>10</option><option value="11">11</option>
-                                    <option value="12">12</option><option value="13">13</option><option value="14">14</option>
-                                    <option value="15">15</option><option value="16">16</option><option value="17">17</option>
-                                </select>
+
+                            <div class="date-strip mb-3" id="dateQuickStrip"></div>
+
+                            <!-- 当日已预约人数 & 已约时段（绝不暴露任何客户隐私） -->
+                            <div class="day-summary-box" id="daySummaryBox">
+                                <div class="small text-white-50">Loading availability...</div>
                             </div>
-                            <div class="col-3">
-                                <span class="small text-white-50 d-block" data-zh="⏱️ 分钟">⏱️ Minute</span>
-                                <select class="form-select form-select-dark" id="bookingMinute" required>
-                                    <option value="00">00</option><option value="15">15</option><option value="30">30</option><option value="45">45</option>
-                                </select>
+
+                            <!-- 隐藏域：保存客户选中的时间段 -->
+                            <input type="hidden" id="selectedBookingTime" value="">
+
+                            <!-- 时间段点选网格 -->
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                                <span class="small fw-bold text-info" id="selectedSlotIndicator"></span>
+                                <span class="small text-white-50" data-zh="灰色删除线代表已被预约，点击蓝色空闲时段即可选择">
+                                    Gray crossed-out slots are booked — click any open slot below
+                                </span>
                             </div>
+                            <div class="time-slot-grid" id="timeSlotGrid"></div>
                         </div>
                     </div>
 
-                    <div class="col-md-6 mt-3">
+                    <div class="col-12 mt-3">
                         <label class="form-label fw-bold text-white" data-zh="脚垫清洗或额外备注 (选填)">Mat Cleaning / Additional Notes (Optional)</label>
-                        <span class="small text-white-50 d-block" data-zh="🧽 橡胶垫 $3/块 · 毛毯垫 $5/块">🧽 Rubber mat $3/ea · Carpet mat $5/ea</span>
+                        <span class="small text-white-50 d-block mb-1" data-zh="🧽 橡胶垫 $3/块 · 毛毯垫 $5/块">🧽 Rubber mat $3/ea · Carpet mat $5/ea</span>
                         <input type="text" class="form-control form-control-dark" id="custNotes" placeholder="e.g. Wash 4 rubber mats ($3 each), pet hair removal..." data-ph-zh="例如：需清洗 4 块橡胶脚垫 ($3/块)、宠物毛发清理等...">
                     </div>
 
@@ -683,25 +841,315 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="app.js"></script>
 <script>
-    // 初始化 Supabase 云端数据库连接
-    const SUPABASE_URL = 'https://ncfojphmbnpztlekblrd.supabase.co';
-    const SUPABASE_KEY = 'sb_publishable_lZq-FY76iLeMOK-Drr0knA_rPf3913u';
-    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    // =========================================================================
+    // 门店每日可预约时间段配置（每时段限约 1 辆车）
+    // 如需改成每 1 小时一档或延长至 18:00，只需修改下方数组即可
+    // =========================================================================
+    const BOOKING_TIME_SLOTS = [
+        '09:00', '09:30',
+        '10:00', '10:30',
+        '11:00', '11:30',
+        '12:00', '12:30',
+        '13:00', '13:30',
+        '14:00', '14:30',
+        '15:00', '15:30',
+        '16:00', '16:30',
+        '17:00', '17:30'
+    ];
 
-    document.addEventListener('DOMContentLoaded', () => {
-        initSharedLayout('services');
-        const today = new Date().toISOString().split('T')[0];
-        const dateInput = document.getElementById('bookingDate');
-        dateInput.setAttribute('min', today);
-        dateInput.value = today;
+    const QUICK_STRIP_DAYS = 14;
+    let db = null;
+    let bookedSlotsByDate = {}; // { 'YYYY-MM-DD': Set(['10:00', '11:30']) }
+    let loadedRangeStart = '';
+    let loadedRangeEnd = '';
+    let slotLoadError = false;
+
+    // 使用本地时间格式化 YYYY-MM-DD（避免温哥华傍晚后 UTC 跨天问题）
+    function getLocalDateStr(dateObj) {
+        const y = dateObj.getFullYear();
+        const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+        const d = String(dateObj.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    }
+
+    function addDaysToDateStr(dateStr, offsetDays) {
+        const [y, m, d] = dateStr.split('-').map(Number);
+        const dt = new Date(y, m - 1, d);
+        dt.setDate(dt.getDate() + offsetDays);
+        return getLocalDateStr(dt);
+    }
+
+    function normalizeTimeSlot(rawTime) {
+        if (!rawTime) return '';
+        const match = String(rawTime).trim().match(/^(\d{1,2}):(\d{2})/);
+        if (!match) return String(rawTime).trim();
+        return `${match[1].padStart(2, '0')}:${match[2]}`;
+    }
+
+    function getWeekdayLabel(dateStr, zhMode) {
+        const [y, m, d] = dateStr.split('-').map(Number);
+        const dt = new Date(y, m - 1, d);
+        const zhDays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+        const enDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        return zhMode ? zhDays[dt.getDay()] : enDays[dt.getDay()];
+    }
+
+    function isSlotInPastToday(dateStr, slotTime) {
+        const now = new Date();
+        const todayStr = getLocalDateStr(now);
+        if (dateStr !== todayStr) return false;
+        const [h, m] = slotTime.split(':').map(Number);
+        const slotMinutes = h * 60 + m;
+        const nowMinutes = now.getHours() * 60 + now.getMinutes();
+        return slotMinutes <= nowMinutes;
+    }
+
+    // 拦截语言切换函数：切中英文时同步刷新日期卡片、人数统计与时间段按钮文案
+    const _origApplyCurrentLanguage = window.applyCurrentLanguage;
+    window.applyCurrentLanguage = function () {
+        if (typeof _origApplyCurrentLanguage === 'function') {
+            _origApplyCurrentLanguage();
+        }
         updateSelectedCount();
+        renderDateQuickStrip();
+        renderTimeSlotPanel();
+    };
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        await initSharedLayout('services');
+
+        db = (typeof getPitLaneSupabaseClient === 'function')
+            ? await getPitLaneSupabaseClient()
+            : window.supabase.createClient(
+                'https://ncfojphmbnpztlekblrd.supabase.co',
+                'sb_publishable_lZq-FY76iLeMOK-Drr0knA_rPf3913u'
+            );
+
+        const todayStr = getLocalDateStr(new Date());
+        const dateInput = document.getElementById('bookingDate');
+        dateInput.setAttribute('min', todayStr);
+        dateInput.value = todayStr;
+
+        updateSelectedCount();
+        await loadBookedSlotsRange(todayStr, addDaysToDateStr(todayStr, 30));
     });
+
+    async function loadBookedSlotsRange(startDate, endDate) {
+        if (!db) return;
+        slotLoadError = false;
+        const summaryBox = document.getElementById('daySummaryBox');
+        if (summaryBox) {
+            summaryBox.innerHTML = `<div class="small text-white-50">${isZh() ? '⏳ 正在查询实时预约名额...' : '⏳ Loading real-time availability...'}</div>`;
+        }
+
+        try {
+            const { data, error } = await db.rpc('get_booked_slots', {
+                p_start_date: startDate,
+                p_end_date: endDate
+            });
+            if (error) throw error;
+
+            bookedSlotsByDate = {};
+            (data || []).forEach(row => {
+                const d = row.booking_date;
+                const t = normalizeTimeSlot(row.booking_time);
+                if (!d || !t) return;
+                if (!bookedSlotsByDate[d]) bookedSlotsByDate[d] = new Set();
+                bookedSlotsByDate[d].add(t);
+            });
+
+            loadedRangeStart = startDate;
+            loadedRangeEnd = endDate;
+        } catch (err) {
+            console.error('Failed to load booked slots:', err);
+            slotLoadError = true;
+        }
+
+        renderDateQuickStrip();
+        renderTimeSlotPanel();
+    }
+
+    async function refreshBookedSlots(showFeedback) {
+        const selectedDate = document.getElementById('bookingDate').value || getLocalDateStr(new Date());
+        const todayStr = getLocalDateStr(new Date());
+        const endDate = selectedDate > addDaysToDateStr(todayStr, 30) ? selectedDate : addDaysToDateStr(todayStr, 30);
+        await loadBookedSlotsRange(todayStr, endDate);
+        if (showFeedback && !slotLoadError) {
+            const indicator = document.getElementById('selectedSlotIndicator');
+            if (indicator && !document.getElementById('selectedBookingTime').value) {
+                indicator.innerText = isZh() ? '✅ 已刷新最新空闲时段，请点击下方时间选择' : '✅ Availability updated — click an open slot below';
+            }
+        }
+    }
+
+    async function selectBookingDate(dateStr) {
+        const dateInput = document.getElementById('bookingDate');
+        if (!dateInput) return;
+        dateInput.value = dateStr;
+        document.getElementById('selectedBookingTime').value = '';
+
+        if (!loadedRangeStart || dateStr < loadedRangeStart || dateStr > loadedRangeEnd) {
+            const todayStr = getLocalDateStr(new Date());
+            const start = dateStr < todayStr ? dateStr : todayStr;
+            const end = dateStr > addDaysToDateStr(todayStr, 30) ? dateStr : addDaysToDateStr(todayStr, 30);
+            await loadBookedSlotsRange(start, end);
+            return;
+        }
+
+        renderDateQuickStrip();
+        renderTimeSlotPanel();
+    }
+
+    async function onBookingDateInputChange() {
+        const dateVal = document.getElementById('bookingDate').value;
+        if (!dateVal) return;
+        await selectBookingDate(dateVal);
+    }
+
+    function renderDateQuickStrip() {
+        const container = document.getElementById('dateQuickStrip');
+        const dateInput = document.getElementById('bookingDate');
+        if (!container || !dateInput) return;
+
+        const zhMode = isZh();
+        const todayStr = getLocalDateStr(new Date());
+        const activeDate = dateInput.value || todayStr;
+        let html = '';
+
+        for (let i = 0; i < QUICK_STRIP_DAYS; i++) {
+            const dStr = addDaysToDateStr(todayStr, i);
+            const bookedSet = bookedSlotsByDate[dStr] || new Set();
+            const bookedCount = bookedSet.size;
+            const availableCount = BOOKING_TIME_SLOTS.filter(t => !bookedSet.has(t) && !isSlotInPastToday(dStr, t)).length;
+
+            let countLabel = '';
+            let countClass = 'count-open';
+            if (availableCount === 0) {
+                countLabel = zhMode ? '已满' : 'Full';
+                countClass = 'count-full';
+            } else if (bookedCount > 0) {
+                countLabel = zhMode ? `已约 ${bookedCount} 辆` : `${bookedCount} booked`;
+                countClass = 'count-busy';
+            } else {
+                countLabel = zhMode ? '全部空闲' : 'Open';
+                countClass = 'count-open';
+            }
+
+            const dayText = i === 0
+                ? (zhMode ? '今天' : 'Today')
+                : (i === 1 ? (zhMode ? '明天' : 'Tmrw') : getWeekdayLabel(dStr, zhMode));
+            const shortDate = dStr.slice(5); // MM-DD
+
+            html += `
+                <button type="button" class="date-pill-btn ${dStr === activeDate ? 'active' : ''}" onclick="selectBookingDate('${dStr}')">
+                    <div class="date-pill-day">${dayText}</div>
+                    <div class="date-pill-num">${shortDate}</div>
+                    <span class="date-pill-count ${countClass}">${countLabel}</span>
+                </button>
+            `;
+        }
+
+        container.innerHTML = html;
+    }
+
+    function renderTimeSlotPanel() {
+        const dateInput = document.getElementById('bookingDate');
+        const summaryBox = document.getElementById('daySummaryBox');
+        const grid = document.getElementById('timeSlotGrid');
+        const indicator = document.getElementById('selectedSlotIndicator');
+        const hiddenTime = document.getElementById('selectedBookingTime');
+        if (!dateInput || !summaryBox || !grid || !indicator || !hiddenTime) return;
+
+        const zhMode = isZh();
+        const dateStr = dateInput.value || getLocalDateStr(new Date());
+        const bookedSet = bookedSlotsByDate[dateStr] || new Set();
+        const bookedList = Array.from(bookedSet).sort();
+        const availableCount = BOOKING_TIME_SLOTS.filter(t => !bookedSet.has(t) && !isSlotInPastToday(dateStr, t)).length;
+
+        // 如果之前选的时间段在新数据里已被占用或已过期，自动清空选中
+        if (hiddenTime.value && (bookedSet.has(hiddenTime.value) || isSlotInPastToday(dateStr, hiddenTime.value))) {
+            hiddenTime.value = '';
+        }
+
+        if (slotLoadError) {
+            summaryBox.innerHTML = `
+                <div class="small text-warning">
+                    ${zhMode
+                ? '⚠️ 暂时无法读取云端预约状态，请点击右上角【刷新实时名额】重试或致电 (604) 303-8885。'
+                : '⚠️ Unable to load live schedule right now. Please click "Refresh Availability" or call (604) 303-8885.'}
+                </div>`;
+        } else {
+            const bookedChipsHtml = bookedList.length > 0
+                ? bookedList.map(t => `<span class="booked-time-chip">🔒 ${t}</span>`).join(' ')
+                : `<span class="small text-success fw-bold">${zhMode ? '当日暂无预约，所有未过时段均为空闲' : 'No bookings yet — all upcoming slots are open'}</span>`;
+
+            summaryBox.innerHTML = `
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                    <div class="fw-bold text-white">
+                        ${zhMode
+                ? `📊 ${dateStr} (${getWeekdayLabel(dateStr, true)}) 当日已预约：<span class="text-warning">${bookedList.length}</span> 辆车`
+                : `📊 ${dateStr} (${getWeekdayLabel(dateStr, false)}) Booked: <span class="text-warning">${bookedList.length}</span> vehicle(s)`}
+                    </div>
+                    <span class="badge ${availableCount > 0 ? 'bg-success' : 'bg-secondary'}">
+                        ${zhMode ? `剩余 ${availableCount} 个空闲时段` : `${availableCount} slot(s) available`}
+                    </span>
+                </div>
+                <div class="d-flex align-items-center flex-wrap gap-1">
+                    <span class="small text-white-50 me-1">${zhMode ? '已被预约的时间段（仅显示时间，保护客户隐私）：' : 'Booked time slots (times only for privacy):'}</span>
+                    ${bookedChipsHtml}
+                </div>
+            `;
+        }
+
+        if (hiddenTime.value) {
+            indicator.innerText = zhMode
+                ? `✅ 已选预约时间：${dateStr} ${hiddenTime.value}`
+                : `✅ Selected Time: ${dateStr} at ${hiddenTime.value}`;
+        } else {
+            indicator.innerText = zhMode
+                ? '👇 请点击下方任意空闲时间段：'
+                : '👇 Please click an available time slot below:';
+        }
+
+        grid.innerHTML = BOOKING_TIME_SLOTS.map(slot => {
+            const isBooked = bookedSet.has(slot);
+            const isPast = !isBooked && isSlotInPastToday(dateStr, slot);
+            const isSelected = (!isBooked && !isPast && hiddenTime.value === slot);
+
+            let btnClass = 'time-slot-btn';
+            let stateText = zhMode ? '空闲可选' : 'Available';
+            if (isBooked) {
+                btnClass += ' booked';
+                stateText = zhMode ? '🔒 已被约' : '🔒 Booked';
+            } else if (isPast) {
+                btnClass += ' past';
+                stateText = zhMode ? '已过时段' : 'Passed';
+            } else if (isSelected) {
+                btnClass += ' selected';
+                stateText = zhMode ? '✓ 已选中' : '✓ Selected';
+            }
+
+            return `
+                <button type="button" class="${btnClass}" ${isBooked || isPast ? 'disabled' : `onclick="selectTimeSlot('${slot}')"`}>
+                    <span class="slot-clock">${slot}</span>
+                    <span class="slot-state">${stateText}</span>
+                </button>
+            `;
+        }).join('');
+    }
+
+    function selectTimeSlot(slotTime) {
+        document.getElementById('selectedBookingTime').value = slotTime;
+        renderTimeSlotPanel();
+    }
 
     function updateSelectedCount() {
         const checked = document.querySelectorAll('input[name="serviceItem"]:checked');
         const badge = document.getElementById('selectedCountBadge');
         if (badge) {
-            badge.innerText = `已选 ${checked.length} 项 / ${checked.length} Selected`;
+            badge.innerText = isZh()
+                ? `已选 ${checked.length} 项`
+                : `${checked.length} Selected`;
             badge.className = checked.length > 0 ? 'badge bg-danger' : 'badge bg-secondary';
         }
     }
@@ -723,6 +1171,13 @@
             return;
         }
 
+        const chosenDate = document.getElementById('bookingDate').value;
+        const chosenTime = document.getElementById('selectedBookingTime').value;
+        if (!chosenDate || !chosenTime) {
+            alert(isZh() ? '⚠️ 请先在下方时间表里点击选择一个空闲预约时间段！' : '⚠️ Please click and select an available time slot first!');
+            return;
+        }
+
         const submitBtn = document.getElementById('bookingSubmitBtn');
         const originalText = submitBtn.innerText;
         submitBtn.disabled = true;
@@ -738,10 +1193,10 @@
             carPlate: document.getElementById('custPlate').value.trim().toUpperCase(),
             pkg: selectedList.join(' + '),
             pkgs: selectedList,
-            date: document.getElementById('bookingDate').value,
-            time: `${document.getElementById('bookingHour').value}:${document.getElementById('bookingMinute').value}`,
+            date: chosenDate,
+            time: chosenTime,
             notes: document.getElementById('custNotes').value.trim(),
-            status: "PENDING"
+            status: 'PENDING'
         };
 
         try {
@@ -754,14 +1209,24 @@
             );
 
             event.target.reset();
+            document.getElementById('selectedBookingTime').value = '';
             updateSelectedCount();
             window.location.href = 'index.html?viewsite=1';
         } catch (err) {
             console.error('Supabase insert error:', err);
-            alert(isZh()
-                ? `❌ 提交失败，请检查网络或致电 (604) 303-8885 预约。\n错误信息：${err.message}`
-                : `❌ Booking failed. Please check your connection or call (604) 303-8885.\nError: ${err.message}`
-            );
+            if (err && err.message && err.message.includes('SLOT_ALREADY_BOOKED')) {
+                alert(isZh()
+                    ? '⚠️ 抱歉，该时间段刚刚被其他客户预约了！已为您刷新最新空闲时间，请重新选择。'
+                    : '⚠️ Sorry, this time slot was just booked by another customer! We have refreshed the schedule — please choose another open slot.'
+                );
+                document.getElementById('selectedBookingTime').value = '';
+                await refreshBookedSlots(false);
+            } else {
+                alert(isZh()
+                    ? `❌ 提交失败，请检查网络或致电 (604) 303-8885 预约。\n错误信息：${err.message}`
+                    : `❌ Booking failed. Please check your connection or call (604) 303-8885.\nError: ${err.message}`
+                );
+            }
             submitBtn.disabled = false;
             submitBtn.innerText = originalText;
         }

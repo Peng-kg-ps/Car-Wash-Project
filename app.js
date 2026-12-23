@@ -51,13 +51,13 @@ const PIT_LANE_LOGO_SVG = `
     <ellipse cx="105" cy="82" rx="2.8" ry="3.2" fill="#f8fafc"/>
 </svg>`;
 
-// 2. Supabase 云端连接配置（供首页公告与共享功能读取）
+// 2. Supabase 云端连接配置（不再在前端存放任何明文密码）
 const PL_SUPABASE_URL = 'https://ncfojphmbnpztlekblrd.supabase.co';
 const PL_SUPABASE_KEY = 'sb_publishable_lZq-FY76iLeMOK-Drr0knA_rPf3913u';
+const PL_ADMIN_EMAIL = 'pitlane8885@gmail.com';
 let cachedStoreNotice = null;
 let currentNoticeVersion = '';
 
-// 自动获取或按需加载 Supabase 客户端（无需在 index.html 手动引入脚本）
 function getPitLaneSupabaseClient() {
     return new Promise((resolve, reject) => {
         if (window.__plSupabaseClient) {
@@ -84,13 +84,34 @@ function getPitLaneSupabaseClient() {
     });
 }
 
-// 3. 启动时立即恢复持久化管理员会话（确保电脑关机重启后仍保持登录状态）
-(function restorePersistentAdminSession() {
-    const savedAdmin = localStorage.getItem('apex_persistent_admin');
-    if (savedAdmin && !localStorage.getItem('apex_user')) {
-        localStorage.setItem('apex_user', savedAdmin);
+// 校验当前是否存在有效的 Supabase 管理员会话
+async function getValidAdminSession() {
+    try {
+        const client = await getPitLaneSupabaseClient();
+        const { data, error } = await client.auth.getSession();
+        if (error || !data || !data.session || !data.session.user) {
+            return null;
+        }
+        const session = data.session;
+        const email = (session.user.email || '').toLowerCase();
+        if (email !== PL_ADMIN_EMAIL) {
+            await client.auth.signOut();
+            return null;
+        }
+
+        // 若登录时未勾选“保持登录”，关闭并重开浏览器后自动登出
+        const keepLoggedIn = localStorage.getItem('apex_keep_logged_in') === 'true';
+        const tempActive = sessionStorage.getItem('apex_temp_session') === 'active';
+        if (!keepLoggedIn && !tempActive) {
+            await client.auth.signOut();
+            return null;
+        }
+        return session;
+    } catch (err) {
+        console.warn('Admin session check skipped:', err);
+        return null;
     }
-})();
+}
 
 // 优先保留 HTML 中已配置的 favicon.png；若未配置则自动指向 /favicon.png
 function injectFavicon() {
@@ -112,15 +133,18 @@ function isZh() {
     return localStorage.getItem('pl_lang') === 'zh';
 }
 
-function initSharedLayout(activePage) {
+async function initSharedLayout(activePage) {
     injectFavicon();
 
-    // 若开启“前台电脑自动进入后台”，且不是从后台主动点击返回主页，则自动跳转至预约日历后台
+    // 若开启“前台电脑自动进入后台”且当前为有效管理员会话，则直接跳进预约日历后台
     const params = new URLSearchParams(window.location.search);
     const fromAdmin = document.referrer && document.referrer.includes('admin.html');
-    if (activePage === 'home' && localStorage.getItem('apex_frontdesk_auto') === 'true' && localStorage.getItem('apex_user') && !params.has('viewsite') && !fromAdmin) {
-        window.location.href = 'admin.html';
-        return;
+    if (activePage === 'home' && localStorage.getItem('apex_frontdesk_auto') === 'true' && !params.has('viewsite') && !fromAdmin) {
+        const activeSession = await getValidAdminSession();
+        if (activeSession) {
+            window.location.href = 'admin.html';
+            return;
+        }
     }
 
     const navPlaceholder = document.getElementById('sharedNavbar');
@@ -136,7 +160,6 @@ function initSharedLayout(activePage) {
                     </div>
                 </a>
 
-                <!-- 手机端顶部直接外显的中英文切换按钮 + 汉堡菜单键 -->
                 <div class="d-flex align-items-center gap-2 ms-auto d-lg-none notranslate">
                     <button class="btn btn-outline-primary btn-sm fw-bold px-3 py-1 text-white border-primary lang-toggle-btn" onclick="toggleLanguage()">
                         中文
@@ -163,7 +186,6 @@ function initSharedLayout(activePage) {
                         <li class="nav-item">
                             <a class="nav-link-custom" href="index.html?viewsite=1#location-section" data-zh="联系我们">Contact</a>
                         </li>
-                        <!-- 电脑端显示的中英文切换按钮 -->
                         <li class="nav-item ms-lg-2 d-none d-lg-block notranslate">
                             <button class="btn btn-outline-primary btn-sm fw-bold px-3 py-1 text-white border-primary lang-toggle-btn" onclick="toggleLanguage()" id="langToggleBtn">
                                 中文
@@ -176,7 +198,6 @@ function initSharedLayout(activePage) {
         </nav>`;
     }
 
-    // 主页自动在导航栏正下方挂载节假日/闭店公告横幅
     if (activePage === 'home') {
         ensureHomepageNoticeBanner();
         loadStoreNotice();
@@ -204,7 +225,7 @@ function initSharedLayout(activePage) {
 
     const modalsContainer = document.createElement('div');
     modalsContainer.innerHTML = `
-    <!-- 经理与老板专用后台登录窗口 (带保持登录与前台电脑自动进入功能) -->
+    <!-- 经理与老板专用后台登录窗口 (Supabase Auth 加密验证) -->
     <div class="modal fade notranslate" id="authModal" tabindex="-1">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content dark-panel border-danger shadow-lg">
@@ -240,7 +261,7 @@ function initSharedLayout(activePage) {
                                 <span class="text-white-50">Front Desk Mode: Auto-open Admin Calendar on startup</span>
                             </label>
                         </div>
-                        <button type="submit" class="btn btn-danger w-100 fw-bold py-2">Enter Booking Calendar / 进入预约管理后台</button>
+                        <button type="submit" id="adminLoginSubmitBtn" class="btn btn-danger w-100 fw-bold py-2">Enter Booking Calendar / 进入预约管理后台</button>
                     </form>
                 </div>
             </div>
@@ -305,7 +326,7 @@ function initSharedLayout(activePage) {
     </div>`;
     document.body.appendChild(modalsContainer);
 
-    checkCurrentUser();
+    await checkCurrentUser();
     applyCurrentLanguage();
 }
 
@@ -369,7 +390,6 @@ async function renderStoreNotice() {
     let zhText = (cachedStoreNotice.message_zh || '').trim();
     let enText = (cachedStoreNotice.message_en || '').trim();
 
-    // 兜底翻译：万一数据库里只有单语，前端自动翻一次并缓存，后续中英切换 0 延迟
     if (wantZh && !zhText && enText) {
         const autoZh = await translateNoticeFallback(enText, 'en', 'zh-CN');
         zhText = autoZh || enText;
@@ -449,16 +469,15 @@ function applyCurrentLanguage() {
         input.placeholder = zhMode ? input.dataset.phZh : input.dataset.phEn;
     });
 
-    // 切换语言时立刻同步切换首页公告栏的中英文内容
     renderStoreNotice();
 }
 
-function checkCurrentUser() {
-    const user = JSON.parse(localStorage.getItem('apex_user'));
+async function checkCurrentUser() {
     const authArea = document.getElementById('authNavArea');
     if (!authArea) return;
 
-    if (user && user.role === 'ADMIN') {
+    const session = await getValidAdminSession();
+    if (session) {
         authArea.innerHTML = `
             <div class="d-flex align-items-center gap-2">
                 <a href="admin.html" class="btn btn-danger btn-sm fw-bold px-3">📅 预约后台 / Admin</a>
@@ -474,21 +493,42 @@ function checkCurrentUser() {
     }
 }
 
-function handleAdminLogin(event) {
+async function handleAdminLogin(event) {
     event.preventDefault();
     const email = document.getElementById('loginEmail').value.trim().toLowerCase();
-    const pwd = document.getElementById('loginPassword').value.trim();
+    const pwd = document.getElementById('loginPassword').value;
     const keepLoggedIn = document.getElementById('keepLoggedInCheck').checked;
     const frontDeskAuto = document.getElementById('frontDeskAutoOpenCheck').checked;
+    const submitBtn = document.getElementById('adminLoginSubmitBtn');
 
-    if (email === 'pitlane8885@gmail.com' && pwd === 'PitLane2026!') {
-        const adminData = JSON.stringify({ name: 'Pit Lane Admin (门店管理)', email: 'PitLane8885@gmail.com', role: "ADMIN" });
+    if (email !== PL_ADMIN_EMAIL) {
+        alert('Invalid Manager/Owner credentials! / 管理员邮箱或密码错误！');
+        return;
+    }
 
-        localStorage.setItem('apex_user', adminData);
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerText = '正在验证身份... / Verifying...';
+    }
+
+    try {
+        const client = await getPitLaneSupabaseClient();
+        const { data, error } = await client.auth.signInWithPassword({
+            email: email,
+            password: pwd
+        });
+
+        if (error || !data || !data.session) {
+            alert('Invalid Manager/Owner credentials! / 管理员邮箱或密码错误！');
+            return;
+        }
+
         if (keepLoggedIn) {
-            localStorage.setItem('apex_persistent_admin', adminData);
+            localStorage.setItem('apex_keep_logged_in', 'true');
+            sessionStorage.removeItem('apex_temp_session');
         } else {
-            localStorage.removeItem('apex_persistent_admin');
+            localStorage.removeItem('apex_keep_logged_in');
+            sessionStorage.setItem('apex_temp_session', 'active');
         }
 
         if (frontDeskAuto) {
@@ -497,15 +537,32 @@ function handleAdminLogin(event) {
             localStorage.removeItem('apex_frontdesk_auto');
         }
 
-        window.location.href = "admin.html";
-    } else {
-        alert('Invalid Manager/Owner credentials! / 管理员邮箱或密码错误！');
+        // 清理旧版明文缓存键
+        localStorage.removeItem('apex_user');
+        localStorage.removeItem('apex_persistent_admin');
+
+        window.location.href = 'admin.html';
+    } catch (err) {
+        alert('登录连接失败，请检查网络后重试！\nLogin connection failed: ' + err.message);
+    } finally {
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerText = 'Enter Booking Calendar / 进入预约管理后台';
+        }
     }
 }
 
-function handleLogout() {
+async function handleLogout() {
+    try {
+        const client = await getPitLaneSupabaseClient();
+        await client.auth.signOut();
+    } catch (err) {
+        console.warn('Sign out notice:', err);
+    }
     localStorage.removeItem('apex_user');
     localStorage.removeItem('apex_persistent_admin');
+    localStorage.removeItem('apex_keep_logged_in');
     localStorage.removeItem('apex_frontdesk_auto');
+    sessionStorage.removeItem('apex_temp_session');
     window.location.href = 'index.html?viewsite=1';
 }

@@ -365,7 +365,6 @@
                     </div>
                     <div id="noticeSaveStatus" class="small fw-bold mb-3"></div>
 
-                    <!-- 首页展示实时预览区 -->
                     <div class="p-3 rounded bg-light border">
                         <div class="d-flex justify-content-between align-items-center mb-2">
                             <span class="fw-bold text-dark small">👀 官网主页横幅实时预览 / Live Homepage Preview</span>
@@ -612,12 +611,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="app.js"></script>
 <script>
-    // 初始化 Supabase 云端数据库连接
-    const SUPABASE_URL = 'https://ncfojphmbnpztlekblrd.supabase.co';
-    const SUPABASE_KEY = 'sb_publishable_lZq-FY76iLeMOK-Drr0knA_rPf3913u';
-    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-
-    let currentUser = null;
+    let db = null;
     let currentRange = 'week';
     let cachedBookings = [];
     let cachedMembers = [];
@@ -625,23 +619,26 @@
     let lastSavedNoticeZh = '';
     let lastSavedNoticeEn = '';
 
-    document.addEventListener('DOMContentLoaded', () => {
+    document.addEventListener('DOMContentLoaded', async () => {
         injectFavicon();
         const logoBox = document.getElementById('sidebarLogoBox');
         if (logoBox && typeof PIT_LANE_LOGO_SVG !== 'undefined') {
             logoBox.innerHTML = PIT_LANE_LOGO_SVG;
         }
 
-        currentUser = JSON.parse(localStorage.getItem('apex_user'));
-        if (!currentUser || currentUser.role !== 'ADMIN') {
-            alert('⚠️ 权限不足：仅限门店经理或老板登录访问！\nAccess Denied: Manager or Owner login required!');
+        // 复用共享 Supabase 客户端并验证真实 Auth 登录会话
+        db = await getPitLaneSupabaseClient();
+        const session = await getValidAdminSession();
+        if (!session) {
+            alert('⚠️ 权限不足或登录已过期：请使用门店管理员账号重新登录！\nAccess Denied or Session Expired: Please log in again.');
             window.location.href = 'index.html?viewsite=1';
             return;
         }
 
         document.getElementById('adminBadge').innerHTML = `
-            <div class="text-white">👤 <strong>${currentUser.name}</strong></div>
-            <div class="text-danger fw-bold small">👑 授权管理权限 / Authorized Admin</div>
+            <div class="text-white">👤 <strong>Pit Lane Admin</strong></div>
+            <div class="text-white-50" style="font-size:0.75rem;">${session.user.email}</div>
+            <div class="text-danger fw-bold small mt-1">👑 授权管理权限 / Authorized Admin</div>
         `;
 
         // 首次加载云端数据，并设置每 30 秒自动静默同步一次
@@ -649,8 +646,8 @@
         setInterval(() => syncCloudData(false, true), 30000);
     });
 
-    // 从 Supabase 拉取最新的预约、会员和首页公告数据
     async function syncCloudData(showAlertOnError, isAutoRefresh = false) {
+        if (!db) return;
         const label = document.getElementById('lastSyncLabel');
         const syncBtn = document.getElementById('syncBtn');
         if (syncBtn) syncBtn.disabled = true;
@@ -671,7 +668,6 @@
             renderBookingsUI();
             renderMembersUI();
 
-            // 更新公告状态徽标（后台每 30 秒自动刷新时不覆盖正在输入中的文本框）
             if (!nRes.error && nRes.data) {
                 updateNoticeSideBadge(!!nRes.data.is_active);
                 if (!noticeInitialized || !isAutoRefresh) {
@@ -684,7 +680,7 @@
             if (label) label.innerText = `✅ 已同步 / Synced ${nowTime}`;
         } catch (err) {
             console.error('Supabase sync error:', err);
-            if (label) label.innerText = '⚠️ 云端同步失败，请检查网络';
+            if (label) label.innerText = '⚠️ 云端同步失败，请检查网络或重新登录';
             if (showAlertOnError) {
                 alert('❌ 云端数据同步失败 / Sync failed:\n' + err.message);
             }
@@ -693,11 +689,8 @@
         }
     }
 
-    function adminLogout() {
-        localStorage.removeItem('apex_user');
-        localStorage.removeItem('apex_persistent_admin');
-        localStorage.removeItem('apex_frontdesk_auto');
-        window.location.href = 'index.html?viewsite=1';
+    async function adminLogout() {
+        await handleLogout();
     }
 
     function switchAdminTab(tabName) {
@@ -804,7 +797,6 @@
                 const resZh = await translateNoticeText(en, 'en', 'zh-CN');
                 if (resZh) zhEl.value = resZh;
             } else {
-                // 两边都有字时：哪边刚改动就以哪边为准；若都没改则默认以中文重译英文
                 const zhChanged = (zh !== lastSavedNoticeZh);
                 const enChanged = (en !== lastSavedNoticeEn);
                 if (enChanged && !zhChanged) {
@@ -842,7 +834,6 @@
         statusEl.className = 'small fw-bold mb-3 text-primary';
 
         try {
-            // 智能防漏翻：若只填了一边，或只修改了其中一边而忘了更新另一边，保存时自动同步翻译
             const zhChanged = (msgZh !== lastSavedNoticeZh);
             const enChanged = (msgEn !== lastSavedNoticeEn);
 
@@ -884,7 +875,7 @@
         } catch (err) {
             statusEl.className = 'small fw-bold mb-3 text-danger';
             statusEl.innerText = '❌ 保存失败 / Save failed: ' + err.message;
-            alert('❌ 保存公告失败（请确认已在 Supabase 对 site_notices 关闭 RLS）：\n' + err.message);
+            alert('❌ 保存公告失败 / Save notice failed:\n' + err.message);
         } finally {
             saveBtn.disabled = false;
         }
@@ -1129,7 +1120,11 @@
 
         const { error } = await db.from('bookings').update(updatedFields).eq('id', id);
         if (error) {
-            alert('❌ 保存修改失败 / Save failed: ' + error.message);
+            if (error.message && error.message.includes('SLOT_ALREADY_BOOKED')) {
+                alert('⚠️ 该日期和时间段已有其他车辆预约，请更换其他空闲时间！\nThis date & time slot is already booked by another vehicle.');
+            } else {
+                alert('❌ 保存修改失败 / Save failed: ' + error.message);
+            }
             return;
         }
 
