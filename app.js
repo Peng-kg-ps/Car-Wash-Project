@@ -84,7 +84,6 @@ function getPitLaneSupabaseClient() {
     });
 }
 
-// 校验当前是否存在有效的 Supabase 管理员会话
 async function getValidAdminSession() {
     try {
         const client = await getPitLaneSupabaseClient();
@@ -99,7 +98,6 @@ async function getValidAdminSession() {
             return null;
         }
 
-        // 若登录时未勾选“保持登录”，关闭并重开浏览器后自动登出
         const keepLoggedIn = localStorage.getItem('apex_keep_logged_in') === 'true';
         const tempActive = sessionStorage.getItem('apex_temp_session') === 'active';
         if (!keepLoggedIn && !tempActive) {
@@ -113,7 +111,6 @@ async function getValidAdminSession() {
     }
 }
 
-// 优先保留 HTML 中已配置的 favicon.png；若未配置则自动指向 /favicon.png
 function injectFavicon() {
     try {
         let link = document.querySelector("link[rel~='icon']");
@@ -136,7 +133,6 @@ function isZh() {
 async function initSharedLayout(activePage) {
     injectFavicon();
 
-    // 若开启“前台电脑自动进入后台”且当前为有效管理员会话，则直接跳进预约日历后台
     const params = new URLSearchParams(window.location.search);
     const fromAdmin = document.referrer && document.referrer.includes('admin.html');
     if (activePage === 'home' && localStorage.getItem('apex_frontdesk_auto') === 'true' && !params.has('viewsite') && !fromAdmin) {
@@ -211,7 +207,7 @@ async function initSharedLayout(activePage) {
                 <div class="d-flex justify-content-center align-items-center gap-2 mb-2">
                     ${PIT_LANE_LOGO_SVG}
                     <span class="fw-bold fs-5 text-danger">PIT LANE</span>
-                    <span class="text-white-50 fst-italic">Hand Car Wash & Detailing</span>
+                    <span class="text-white-50 fst-italic" data-zh="纯手工精洗与汽车美容">Hand Car Wash & Detailing</span>
                 </div>
                 <p class="small text-white-50 mb-1" data-zh="📍 地址：Unit 195 - 4551 No. 3 Road, Richmond, B.C. V6X 2C3 | 📞 电话：(604) 303-8885 | 📠 传真：(604) 303-8887">
                     📍 Unit 195 - 4551 No. 3 Road, Richmond, B.C. V6X 2C3 | 📞 Tel: (604) 303-8885 | 📠 Fax: (604) 303-8887
@@ -225,43 +221,40 @@ async function initSharedLayout(activePage) {
 
     const modalsContainer = document.createElement('div');
     modalsContainer.innerHTML = `
-    <!-- 经理与老板专用后台登录窗口 (Supabase Auth 加密验证) -->
+    <!-- 经理与老板专用后台登录窗口 (支持中英文切换 + Supabase Auth 加密验证) -->
     <div class="modal fade notranslate" id="authModal" tabindex="-1">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content dark-panel border-danger shadow-lg">
                 <div class="modal-header border-bottom border-secondary">
-                    <h5 class="modal-title fw-bold text-white">🔒 Admin Portal Login / 经理与老板后台登录</h5>
+                    <h5 class="modal-title fw-bold text-white" data-zh="🔒 经理与老板后台登录">🔒 Admin Portal Login</h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body p-4">
-                    <p class="text-white-50 small text-center mb-3">
-                        Authorized access for Pit Lane Manager & Owner only.<br>
-                        仅限门店经理与老板登录查看及修改每日/每周/每月预约日历。
+                    <p class="text-white-50 small text-center mb-3" data-zh="仅限门店经理与老板登录查看及修改每日/每周/每月预约日历与会员档案。">
+                        Authorized access for Pit Lane Manager & Owner only to manage bookings and members.
                     </p>
-                    <form onsubmit="handleAdminLogin(event)">
+                    <form onsubmit="handleAdminLogin(event)" novalidate>
                         <div class="mb-3">
-                            <label class="form-label small fw-bold text-white">Manager / Owner Email (管理员邮箱)</label>
+                            <label class="form-label small fw-bold text-white" data-zh="管理员邮箱">Manager / Owner Email</label>
                             <input type="email" class="form-control form-control-dark" id="loginEmail" placeholder="PitLane8885@gmail.com" autocomplete="username" required>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label small fw-bold text-white">Password (登录密码)</label>
+                            <label class="form-label small fw-bold text-white" data-zh="登录密码">Password</label>
                             <input type="password" class="form-control form-control-dark" id="loginPassword" placeholder="••••••••" autocomplete="current-password" required>
                         </div>
                         <div class="form-check mb-2">
                             <input class="form-check-input" type="checkbox" id="keepLoggedInCheck" checked>
-                            <label class="form-check-label small text-white" for="keepLoggedInCheck">
-                                保持登录状态（电脑关机重启后仍自动登录）<br>
-                                <span class="text-white-50">Keep me logged in even after PC shutdown/restart</span>
+                            <label class="form-check-label small text-white" for="keepLoggedInCheck" data-zh="保持登录状态（电脑关机重启后仍自动登录）">
+                                Keep me logged in even after PC shutdown/restart
                             </label>
                         </div>
                         <div class="form-check mb-3">
                             <input class="form-check-input" type="checkbox" id="frontDeskAutoOpenCheck">
-                            <label class="form-check-label small text-warning" for="frontDeskAutoOpenCheck">
-                                前台电脑模式：打开网站时直接进入预约日历后台<br>
-                                <span class="text-white-50">Front Desk Mode: Auto-open Admin Calendar on startup</span>
+                            <label class="form-check-label small text-warning" for="frontDeskAutoOpenCheck" data-zh="前台电脑模式：打开网站时直接进入预约日历后台">
+                                Front Desk Mode: Auto-open Admin Calendar on startup
                             </label>
                         </div>
-                        <button type="submit" id="adminLoginSubmitBtn" class="btn btn-danger w-100 fw-bold py-2">Enter Booking Calendar / 进入预约管理后台</button>
+                        <button type="submit" id="adminLoginSubmitBtn" class="btn btn-danger w-100 fw-bold py-2" data-zh="进入预约管理后台">Enter Booking Calendar</button>
                     </form>
                 </div>
             </div>
@@ -284,12 +277,12 @@ async function initSharedLayout(activePage) {
                         <span class="badge bg-success fs-6" data-zh="工作地点：列治文门店实地工作">Work Location: In person</span>
                     </div>
 
-                    <h6 class="fw-bold text-uppercase text-info mt-3" data-zh="职位概述 (Overview)">Overview</h6>
+                    <h6 class="fw-bold text-uppercase text-info mt-3" data-zh="职位概述">Overview</h6>
                     <p class="text-white-50 small" data-zh="我们正在寻找一位友好且敬业的洗车技师（Car Wash Attendant）加入我们的团队。该职位负责提供卓越的客户服务，同时确保车辆按照最高标准得到彻底的清洁与维护。理想的候选人应注重细节、工作可靠，并热衷于为客户带来积极的体验。">
                         We are seeking a friendly and dedicated Car Wash Attendant to join our team. This role involves providing exceptional customer service while ensuring vehicles are thoroughly cleaned and maintained to the highest standards. The ideal candidate will be detail-oriented, reliable, and passionate about delivering a positive experience for our customers.
                     </p>
 
-                    <h6 class="fw-bold text-uppercase text-info mt-3" data-zh="工作职责 (Responsibilities)">Responsibilities</h6>
+                    <h6 class="fw-bold text-uppercase text-info mt-3" data-zh="工作职责">Responsibilities</h6>
                     <ul class="small text-white-50 lh-lg">
                         <li data-zh="热情接待客户，并协助解决其车辆清洁需求">Greet customers warmly and assist with their vehicle cleaning needs</li>
                         <li data-zh="安全、高效地操作洗车及汽美设备">Operate car wash equipment safely and efficiently</li>
@@ -299,7 +292,7 @@ async function initSharedLayout(activePage) {
                         <li data-zh="在清洁过程中悉心呵护所有车辆，防止任何磕碰或损伤">Ensure all vehicles are handled with care to prevent damage during cleaning process</li>
                     </ul>
 
-                    <h6 class="fw-bold text-uppercase text-info mt-3" data-zh="任职要求 (Requirements)">Requirements</h6>
+                    <h6 class="fw-bold text-uppercase text-info mt-3" data-zh="任职要求">Requirements</h6>
                     <ul class="small text-white-50 lh-lg">
                         <li data-zh="有清洁或客户服务经验者优先，但非硬性要求；店内提供完整带薪培训">Prior experience in cleaning or customer service is preferred but not required; training will be provided</li>
                         <li data-zh="能够在快节奏的环境中工作，同时保持对细节的专注">Ability to work in a fast-paced environment while maintaining attention to detail</li>
@@ -309,10 +302,10 @@ async function initSharedLayout(activePage) {
                         <li data-zh="态度积极，愿意学习新的汽车美容技能">A positive attitude and willingness to learn new skills</li>
                     </ul>
 
-                    <h6 class="fw-bold text-uppercase text-info mt-3" data-zh="福利待遇 (Benefits)">Benefits</h6>
+                    <h6 class="fw-bold text-uppercase text-info mt-3" data-zh="福利待遇">Benefits</h6>
                     <ul class="small text-white-50 mb-0">
-                        <li data-zh="提供员工店内免费停车位 (On-site parking)">On-site parking</li>
-                        <li data-zh="享受员工店内服务内部折扣 (Store discount)">Store discount</li>
+                        <li data-zh="提供员工店内免费停车位">On-site parking</li>
+                        <li data-zh="享受员工店内服务内部折扣">Store discount</li>
                     </ul>
                 </div>
                 <div class="modal-footer border-top border-secondary">
@@ -347,7 +340,7 @@ function ensureHomepageNoticeBanner() {
             <span style="flex-shrink:0;">📢</span>
             <span id="storeNoticeText"></span>
         </div>
-        <button type="button" id="closeNoticeBtn" onclick="dismissStoreNotice()" aria-label="Close notice" title="Close / 关闭通知"
+        <button type="button" id="closeNoticeBtn" onclick="dismissStoreNotice()" aria-label="Close notice"
                 style="position:absolute; right:14px; top:50%; transform:translateY(-50%); background:rgba(0,0,0,0.22); border:1px solid rgba(255,255,255,0.35); border-radius:50%; width:28px; height:28px; color:#ffffff; font-size:18px; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center;">
             &times;
         </button>
@@ -451,11 +444,23 @@ function toggleLanguage() {
 
 function applyCurrentLanguage() {
     const zhMode = isZh();
+    document.documentElement.lang = zhMode ? 'zh-CN' : 'en';
+
+    // 同步切换浏览器标签页标题
+    const titleEl = document.querySelector('title[data-zh]');
+    if (titleEl) {
+        if (!titleEl.dataset.en) {
+            titleEl.dataset.en = document.title;
+        }
+        document.title = zhMode ? titleEl.dataset.zh : titleEl.dataset.en;
+    }
+
     document.querySelectorAll('.lang-toggle-btn').forEach(btn => {
         btn.innerText = zhMode ? 'EN' : '中文';
     });
 
     document.querySelectorAll('[data-zh]').forEach(el => {
+        if (el.tagName === 'TITLE') return;
         if (!el.dataset.en) {
             el.dataset.en = el.innerText.trim();
         }
@@ -469,6 +474,11 @@ function applyCurrentLanguage() {
         input.placeholder = zhMode ? input.dataset.phZh : input.dataset.phEn;
     });
 
+    const closeBtn = document.getElementById('closeNoticeBtn');
+    if (closeBtn) {
+        closeBtn.title = zhMode ? '关闭通知' : 'Close notice';
+    }
+
     renderStoreNotice();
 }
 
@@ -480,13 +490,13 @@ async function checkCurrentUser() {
     if (session) {
         authArea.innerHTML = `
             <div class="d-flex align-items-center gap-2">
-                <a href="admin.html" class="btn btn-danger btn-sm fw-bold px-3">📅 预约后台 / Admin</a>
-                <button class="btn btn-outline-secondary btn-sm text-white" onclick="handleLogout()">Logout</button>
+                <a href="admin.html" class="btn btn-danger btn-sm fw-bold px-3" data-zh="📅 预约后台">📅 Admin Portal</a>
+                <button class="btn btn-outline-secondary btn-sm text-white" onclick="handleLogout()" data-zh="退出">Logout</button>
             </div>
         `;
     } else {
         authArea.innerHTML = `
-            <button class="btn btn-danger btn-sm fw-bold px-3 py-1 text-white shadow-sm" data-bs-toggle="modal" data-bs-target="#authModal">
+            <button class="btn btn-danger btn-sm fw-bold px-3 py-1 text-white shadow-sm" data-bs-toggle="modal" data-bs-target="#authModal" data-zh="🔒 管理员登录">
                 🔒 Admin Login
             </button>
         `;
@@ -495,20 +505,27 @@ async function checkCurrentUser() {
 
 async function handleAdminLogin(event) {
     event.preventDefault();
-    const email = document.getElementById('loginEmail').value.trim().toLowerCase();
-    const pwd = document.getElementById('loginPassword').value;
+    const emailEl = document.getElementById('loginEmail');
+    const pwdEl = document.getElementById('loginPassword');
+    const email = emailEl.value.trim().toLowerCase();
+    const pwd = pwdEl.value;
     const keepLoggedIn = document.getElementById('keepLoggedInCheck').checked;
     const frontDeskAuto = document.getElementById('frontDeskAutoOpenCheck').checked;
     const submitBtn = document.getElementById('adminLoginSubmitBtn');
 
+    if (!email || !pwd) {
+        alert(isZh() ? '⚠️ 请输入管理员邮箱和密码！' : '⚠️ Please enter both admin email and password!');
+        return;
+    }
+
     if (email !== PL_ADMIN_EMAIL) {
-        alert('Invalid Manager/Owner credentials! / 管理员邮箱或密码错误！');
+        alert(isZh() ? '⚠️ 管理员邮箱或密码错误！' : '⚠️ Invalid Manager/Owner credentials!');
         return;
     }
 
     if (submitBtn) {
         submitBtn.disabled = true;
-        submitBtn.innerText = '正在验证身份... / Verifying...';
+        submitBtn.innerText = isZh() ? '正在验证身份...' : 'Verifying...';
     }
 
     try {
@@ -519,7 +536,7 @@ async function handleAdminLogin(event) {
         });
 
         if (error || !data || !data.session) {
-            alert('Invalid Manager/Owner credentials! / 管理员邮箱或密码错误！');
+            alert(isZh() ? '⚠️ 管理员邮箱或密码错误！' : '⚠️ Invalid Manager/Owner credentials!');
             return;
         }
 
@@ -537,17 +554,19 @@ async function handleAdminLogin(event) {
             localStorage.removeItem('apex_frontdesk_auto');
         }
 
-        // 清理旧版明文缓存键
         localStorage.removeItem('apex_user');
         localStorage.removeItem('apex_persistent_admin');
 
         window.location.href = 'admin.html';
     } catch (err) {
-        alert('登录连接失败，请检查网络后重试！\nLogin connection failed: ' + err.message);
+        alert(isZh()
+            ? `❌ 登录连接失败，请检查网络后重试！\n错误信息：${err.message}`
+            : `❌ Login connection failed. Please check your network and try again.\nError: ${err.message}`
+        );
     } finally {
         if (submitBtn) {
             submitBtn.disabled = false;
-            submitBtn.innerText = 'Enter Booking Calendar / 进入预约管理后台';
+            submitBtn.innerText = isZh() ? '进入预约管理后台' : 'Enter Booking Calendar';
         }
     }
 }
