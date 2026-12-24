@@ -116,11 +116,6 @@
             padding: 2px 9px;
             border-radius: 999px;
         }
-        .booked-time-chip.chip-full {
-            background: rgba(220, 38, 38, 0.2);
-            border-color: rgba(248, 113, 113, 0.5);
-            color: #fca5a5;
-        }
         .time-slot-grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
@@ -142,11 +137,11 @@
             background: #172e52;
             transform: translateY(-1px);
         }
-        .time-slot-btn.partial {
+        .time-slot-btn.busy {
             border-color: #d97706;
             background: #1a2438;
         }
-        .time-slot-btn.partial .slot-state {
+        .time-slot-btn.busy .slot-state {
             color: #fcd34d;
         }
         .time-slot-btn.selected {
@@ -157,15 +152,6 @@
         }
         .time-slot-btn.selected .slot-state {
             color: #ffffff;
-        }
-        .time-slot-btn.booked {
-            background: #1e293b;
-            border-color: #334155;
-            color: #64748b;
-            cursor: not-allowed;
-        }
-        .time-slot-btn.booked .slot-clock {
-            text-decoration: line-through;
         }
         .time-slot-btn.past {
             background: #0f172a;
@@ -186,7 +172,6 @@
             color: #86efac;
             font-weight: 600;
         }
-        .time-slot-btn.booked .slot-state,
         .time-slot-btn.past .slot-state {
             color: #64748b;
         }
@@ -576,14 +561,13 @@
     <div class="container">
         <div class="p-4 p-md-5 teal-card shadow-lg mx-auto" style="max-width: 900px;">
             <div class="text-center mb-4">
-                <span class="badge bg-danger mb-2" data-zh="在线预约项目（每小时限约 2 辆车 · 支持多选）">BOOK SERVICES ONLINE (UP TO 2 VEHICLES / HOUR · MULTI-SELECT)</span>
-                <h2 class="fw-bold text-white" data-zh="填写您的车辆并选择空闲预约时段">Schedule Your Wash or Detailing Services</h2>
-                <p class="text-white-50" data-zh="选择日期即可实时查看当日预约人数与空闲时间段；无需在线预付，到店看车确认后再付款。">
-                    Pick a date to check live daily bookings and open 1-hour time slots. No prepayment required — pay in-store after inspection.
+                <span class="badge bg-danger mb-2" data-zh="在线预约项目（支持多选 · 实时查看预约情况）">BOOK SERVICES ONLINE (MULTI-SELECT · LIVE SCHEDULE)</span>
+                <h2 class="fw-bold text-white" data-zh="填写您的车辆并选择预约时间段">Schedule Your Wash or Detailing Services</h2>
+                <p class="text-white-50" data-zh="选择日期即可实时查看当日预约人数与各时段车流情况；无需在线预付，到店看车确认后再付款。">
+                    Pick a date to see live daily bookings and hourly demand. No prepayment required — pay in-store after inspection.
                 </p>
             </div>
 
-            <!-- 使用 novalidate + 自定义中英文验证，确保所有必填提示也随中英文切换 -->
             <form onsubmit="handleBookingSubmit(event)" novalidate>
                 <div class="row g-3">
                     <div class="col-md-6">
@@ -777,14 +761,14 @@
                         </div>
                     </div>
 
-                    <!-- ==================== 预约日期选择与 1 小时区间名额选择区 ==================== -->
+                    <!-- ==================== 预约日期选择与 1 小时区间时间段选择区（不限制每时段车数） ==================== -->
                     <div class="col-12 mt-3">
                         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-                            <label class="form-label fw-bold text-white mb-0" data-zh="📅 选择预约日期与时间段（每小时最多接待 2 台车）*">
-                                📅 Select Date &amp; 1-Hour Time Slot (Max 2 Vehicles / Hour) *
+                            <label class="form-label fw-bold text-white mb-0" data-zh="📅 选择预约日期与 1 小时时间段 *">
+                                📅 Select Date &amp; 1-Hour Time Slot *
                             </label>
-                            <button type="button" class="btn btn-outline-info btn-sm py-0 px-2" onclick="refreshBookedSlots(true)" data-zh="🔄 刷新实时名额">
-                                🔄 Refresh Availability
+                            <button type="button" class="btn btn-outline-info btn-sm py-0 px-2" onclick="refreshBookedSlots(true)" data-zh="🔄 刷新实时数据">
+                                🔄 Refresh Schedule
                             </button>
                         </div>
 
@@ -806,9 +790,9 @@
                                 </div>
                             </div>
 
-                            <!-- 当日总预约数 & 各时段占用概况（不展示任何客户隐私） -->
+                            <!-- 当日总预约数 & 各时段预约车数概况（不展示任何客户隐私） -->
                             <div class="day-summary-box" id="daySummaryBox">
-                                <div class="small text-white-50" data-zh="⏳ 正在查询当日实时预约情况...">⏳ Loading live availability...</div>
+                                <div class="small text-white-50" data-zh="⏳ 正在查询当日实时预约情况...">⏳ Loading live bookings...</div>
                             </div>
 
                             <!-- 根据所选项目动态提示施工时长 -->
@@ -820,8 +804,8 @@
                             <!-- 1 小时区间时间段网格 -->
                             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
                                 <span class="small fw-bold text-info" id="selectedSlotIndicator"></span>
-                                <span class="small text-white-50" data-zh="每 1 小时区间最多接待 2 台车，约满时段自动锁定">
-                                    Up to 2 vehicles per 1-hour slot — full slots are locked
+                                <span class="small text-white-50" data-zh="您可以参考各时段当前预约车辆数，优先选择较空闲的时间">
+                                    Check current bookings per slot to pick a quieter time
                                 </span>
                             </div>
                             <div class="time-slot-grid" id="timeSlotGrid"></div>
@@ -850,10 +834,9 @@
 <script src="app.js"></script>
 <script>
     // =========================================================================
-    // 门店可预约时间段配置（按 1 小时区间划分，每个区间最多接待 2 台车）
+    // 门店可预约时间段配置（按 1 小时区间划分，不限制每时段预约车辆上限）
     // 周一至周五：10:00 - 18:00；周末：09:00 - 18:00
     // =========================================================================
-    const MAX_VEHICLES_PER_SLOT = 2;
     const WEEKDAY_TIME_SLOTS = ['10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00'];
     const WEEKEND_TIME_SLOTS = ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00'];
 
@@ -941,7 +924,7 @@
         slotLoadError = false;
         const summaryBox = document.getElementById('daySummaryBox');
         if (summaryBox) {
-            summaryBox.innerHTML = `<div class="small text-white-50">${isZh() ? '⏳ 正在查询当日实时预约情况...' : '⏳ Loading live availability for selected date...'}</div>`;
+            summaryBox.innerHTML = `<div class="small text-white-50">${isZh() ? '⏳ 正在查询当日实时预约情况...' : '⏳ Loading live bookings for selected date...'}</div>`;
         }
 
         try {
@@ -985,8 +968,8 @@
             const indicator = document.getElementById('selectedSlotIndicator');
             if (indicator && !document.getElementById('selectedBookingTime').value) {
                 indicator.innerText = isZh()
-                    ? '✅ 已刷新当日最新名额，请点击下方空闲时段'
-                    : '✅ Availability refreshed — click an open slot below';
+                    ? '✅ 已刷新当日最新预约数据，请点击下方时间段选择'
+                    : '✅ Schedule refreshed — click a time slot below';
             }
         }
     }
@@ -1033,8 +1016,8 @@
                 : '⏱️ <strong>Estimated Duration: 1–2 hours</strong> (Wax, interior detailing, or multiple services typically take 1–2 hours — booking <strong>before 16:00</strong> is recommended).';
         } else {
             hintEl.innerHTML = zhMode
-                ? '⏱️ <strong>预计施工时长：约 30 分钟以内</strong>（标准手工洗车效率高，任意未约满的 1 小时区间均可预约）。'
-                : '⏱️ <strong>Estimated Duration: Under 30 mins</strong> (Standard hand wash is quick — any open 1-hour slot works well).';
+                ? '⏱️ <strong>预计施工时长：约 30 分钟以内</strong>（标准手工洗车效率高，任意未过营业时段均可预约）。'
+                : '⏱️ <strong>Estimated Duration: Under 30 mins</strong> (Standard hand wash is quick — any upcoming time slot works well).';
         }
     }
 
@@ -1058,43 +1041,31 @@
                 : (zhMode ? `🛠️ 工作日营业时间 (${dayInfo.zhDay})：10:00 – 18:00` : `🛠️ Weekday Hours (${dayInfo.enDay}): 10:00 – 18:00`);
         }
 
-        let openSlotCount = 0;
-        let totalSpotsLeft = 0;
-        daySlots.forEach(slot => {
-            const used = currentDaySlotCounts[slot] || 0;
-            const isPast = isSlotInPastToday(dateStr, slot);
-            if (!isPast && used < MAX_VEHICLES_PER_SLOT) {
-                openSlotCount += 1;
-                totalSpotsLeft += (MAX_VEHICLES_PER_SLOT - used);
-            }
-        });
+        const openSlotCount = daySlots.filter(slot => !isSlotInPastToday(dateStr, slot)).length;
 
-        if (hiddenTime.value) {
-            const selUsed = currentDaySlotCounts[hiddenTime.value] || 0;
-            if (!daySlots.includes(hiddenTime.value) || selUsed >= MAX_VEHICLES_PER_SLOT || isSlotInPastToday(dateStr, hiddenTime.value)) {
-                hiddenTime.value = '';
-            }
+        // 如果已选时段在切换日期后不存在或已过当前时间，自动重置
+        if (hiddenTime.value && (!daySlots.includes(hiddenTime.value) || isSlotInPastToday(dateStr, hiddenTime.value))) {
+            hiddenTime.value = '';
         }
 
         if (slotLoadError) {
             summaryBox.innerHTML = `
                 <div class="small text-warning">
                     ${zhMode
-                ? '⚠️ 暂时无法读取云端预约状态，请点击右上角【刷新实时名额】重试或致电 (604) 303-8885。'
-                : '⚠️ Unable to load live schedule right now. Please click "Refresh Availability" or call (604) 303-8885.'}
+                ? '⚠️ 暂时无法读取云端预约统计，您仍可正常选择时间并提交预约，或致电 (604) 303-8885。'
+                : '⚠️ Unable to load live booking counts right now, but you can still pick a slot and submit, or call (604) 303-8885.'}
                 </div>`;
         } else {
             const occupiedSlots = Object.keys(currentDaySlotCounts).sort();
             const occupiedChipsHtml = occupiedSlots.length > 0
                 ? occupiedSlots.map(slot => {
                     const cnt = currentDaySlotCounts[slot];
-                    const isFull = cnt >= MAX_VEHICLES_PER_SLOT;
-                    const label = isFull
-                        ? (zhMode ? `🔒 ${formatHourRange(slot)} (已满 ${cnt}/${MAX_VEHICLES_PER_SLOT})` : `🔒 ${formatHourRange(slot)} (Full ${cnt}/${MAX_VEHICLES_PER_SLOT})`)
-                        : (zhMode ? `⏰ ${formatHourRange(slot)} (已约 ${cnt}/${MAX_VEHICLES_PER_SLOT})` : `⏰ ${formatHourRange(slot)} (${cnt}/${MAX_VEHICLES_PER_SLOT} booked)`);
-                    return `<span class="booked-time-chip ${isFull ? 'chip-full' : ''}">${label}</span>`;
+                    const label = zhMode
+                        ? `⏰ ${formatHourRange(slot)} (已约 ${cnt} 辆)`
+                        : `⏰ ${formatHourRange(slot)} (${cnt} booked)`;
+                    return `<span class="booked-time-chip">${label}</span>`;
                 }).join(' ')
-                : `<span class="small text-success fw-bold">${zhMode ? '当日暂无预约，所有未过时段均为空闲' : 'No bookings yet — all upcoming slots are open'}</span>`;
+                : `<span class="small text-success fw-bold">${zhMode ? '当日暂无预约，各时段均非常空闲' : 'No bookings yet — all upcoming slots are quiet'}</span>`;
 
             summaryBox.innerHTML = `
                 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
@@ -1104,9 +1075,9 @@
                 : `📊 ${dateStr} (${dayInfo.enDay}) Total Bookings: <span class="text-warning fs-6">${currentDayTotalBookings}</span> vehicle(s)`}
                     </div>
                     <span class="badge ${openSlotCount > 0 ? 'bg-success' : 'bg-secondary'}">
-                        ${zhMode
-                ? `可选 ${openSlotCount} 个时段 · 剩余 ${totalSpotsLeft} 个车位`
-                : `${openSlotCount} open slot(s) · ${totalSpotsLeft} spot(s) left`}
+                        ${openSlotCount > 0
+                ? (zhMode ? `可预约 ${openSlotCount} 个时段` : `${openSlotCount} slot(s) open`)
+                : (zhMode ? '今日预约时段已结束' : 'No slots left today')}
                     </span>
                 </div>
                 <div class="d-flex align-items-center flex-wrap gap-1">
@@ -1122,38 +1093,35 @@
                 : `✅ Selected Slot: ${dateStr} (${formatHourRange(hiddenTime.value)})`;
         } else {
             indicator.innerText = zhMode
-                ? '👇 请点击下方任意可预约的 1 小时时间段：'
-                : '👇 Please click an available 1-hour time slot below:';
+                ? '👇 请点击下方任意 1 小时时间段：'
+                : '👇 Please click a 1-hour time slot below:';
         }
 
         grid.innerHTML = daySlots.map(slot => {
             const used = currentDaySlotCounts[slot] || 0;
-            const spotsLeft = Math.max(0, MAX_VEHICLES_PER_SLOT - used);
-            const isFull = used >= MAX_VEHICLES_PER_SLOT;
-            const isPast = !isFull && isSlotInPastToday(dateStr, slot);
-            const isSelected = (!isFull && !isPast && hiddenTime.value === slot);
+            const isPast = isSlotInPastToday(dateStr, slot);
+            const isSelected = (!isPast && hiddenTime.value === slot);
 
             let btnClass = 'time-slot-btn';
             let stateText = '';
 
-            if (isFull) {
-                btnClass += ' booked';
-                stateText = zhMode ? `🔒 已满 (${used}/${MAX_VEHICLES_PER_SLOT})` : `🔒 Full (${used}/${MAX_VEHICLES_PER_SLOT})`;
-            } else if (isPast) {
+            if (isPast) {
                 btnClass += ' past';
                 stateText = zhMode ? '已过时段' : 'Passed';
             } else if (isSelected) {
                 btnClass += ' selected';
-                stateText = zhMode ? `✓ 已选中 (剩 ${spotsLeft} 位)` : `✓ Selected (${spotsLeft} left)`;
+                stateText = used > 0
+                    ? (zhMode ? `✓ 已选中 (已有 ${used} 辆)` : `✓ Selected (${used} booked)`)
+                    : (zhMode ? '✓ 已选中' : '✓ Selected');
             } else if (used > 0) {
-                btnClass += ' partial';
-                stateText = zhMode ? `可约 · 剩 ${spotsLeft} 位 (${used}/${MAX_VEHICLES_PER_SLOT})` : `${spotsLeft} spot left (${used}/${MAX_VEHICLES_PER_SLOT})`;
+                btnClass += ' busy';
+                stateText = zhMode ? `可约 · 已约 ${used} 辆` : `Open · ${used} booked`;
             } else {
-                stateText = zhMode ? `空闲 · 剩 ${spotsLeft} 位` : `Open · ${spotsLeft} left`;
+                stateText = zhMode ? '空闲 · 暂无预约' : 'Open · 0 booked';
             }
 
             return `
-                <button type="button" class="${btnClass}" ${isFull || isPast ? 'disabled' : `onclick="selectTimeSlot('${slot}')"`}>
+                <button type="button" class="${btnClass}" ${isPast ? 'disabled' : `onclick="selectTimeSlot('${slot}')"`}>
                     <span class="slot-clock">${formatHourRange(slot)}</span>
                     <span class="slot-state">${stateText}</span>
                 </button>
@@ -1191,7 +1159,6 @@
         event.preventDefault();
         const zhMode = isZh();
 
-        // 自定义全中英文表单校验（避免弹出受浏览器语言控制的提示气泡）
         const nameEl = document.getElementById('custName');
         const phoneEl = document.getElementById('custPhone');
         const emailEl = document.getElementById('custEmail');
@@ -1238,7 +1205,7 @@
             return;
         }
         if (!chosenTime) {
-            alert(zhMode ? '⚠️ 请先在下方时间表里点击选择一个空闲预约时间段！' : '⚠️ Please click and select an available 1-hour time slot first!');
+            alert(zhMode ? '⚠️ 请先在下方时间表里点击选择一个预约时间段！' : '⚠️ Please click and select a 1-hour time slot first!');
             return;
         }
 
@@ -1246,7 +1213,6 @@
         submitBtn.disabled = true;
         submitBtn.innerText = zhMode ? '正在提交预约...' : 'Submitting...';
 
-        // 数据库保持标准英文值以兼容管理后台；给顾客弹窗时按当前中英文展示
         const selectedValues = checkedBoxes.map(cb => cb.value);
         const selectedDisplayNames = checkedBoxes.map(cb => {
             const label = document.querySelector(`label[for="${cb.id}"]`);
@@ -1283,19 +1249,10 @@
             window.location.href = 'index.html?viewsite=1';
         } catch (err) {
             console.error('Supabase insert error:', err);
-            if (err && err.message && err.message.includes('SLOT_ALREADY_BOOKED')) {
-                alert(isZh()
-                    ? '⚠️ 抱歉，该时间段的 2 个预约名额刚刚已约满！已为您刷新最新空闲名额，请换选其他时段。'
-                    : '⚠️ Sorry, all 2 spots for this time slot were just booked! We have refreshed the schedule — please choose another open slot.'
-                );
-                document.getElementById('selectedBookingTime').value = '';
-                await refreshBookedSlots(false);
-            } else {
-                alert(isZh()
-                    ? `❌ 提交失败，请检查网络或致电 (604) 303-8885 预约。\n错误信息：${err.message}`
-                    : `❌ Booking failed. Please check your connection or call (604) 303-8885.\nError: ${err.message}`
-                );
-            }
+            alert(isZh()
+                ? `❌ 提交失败，请检查网络或致电 (604) 303-8885 预约。\n错误信息：${err.message}`
+                : `❌ Booking failed. Please check your connection or call (604) 303-8885.\nError: ${err.message}`
+            );
             submitBtn.disabled = false;
             submitBtn.innerText = isZh() ? '确认并提交预约' : 'Confirm & Submit Booking';
         }
